@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ClearGlass.Services;
 using ClearGlass.Services.Models;
+using ClearGlass.Services.Reliability;
 using System;
 using System.Windows.Threading;
 using System.Net.Http;
@@ -32,7 +33,7 @@ namespace ClearGlass
         private readonly LoggingService _log;
         private bool _isThemeChanging = false;
         private readonly string _wallpaperPath;
-        private readonly string _autologonPath;
+        private readonly string _toolsDirectory;
         private Storyboard _showAddonsOverlay = null!;
         private Storyboard _hideAddonsOverlay = null!;
         private Storyboard _showOptimizationOverlay = null!;
@@ -61,14 +62,15 @@ namespace ClearGlass
             
             // Store in Windows' tools directory
             string commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            _autologonPath = Path.Combine(commonAppData, "ClearGlass", "Tools", "Autologon.exe");
+            _toolsDirectory = Path.Combine(commonAppData, "ClearGlass", "Tools");
                 
             // Store wallpaper in application's local data
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            _wallpaperPath = Path.Combine(localAppData, "ClearGlass", "Wallpapers", "glassbackground.png");
+            var wallpaperDirectory = Path.Combine(localAppData, "ClearGlass", "Wallpapers");
+            _wallpaperPath = Path.Combine(wallpaperDirectory, "glassbackground.png");
             
             // Ensure wallpaper directory exists
-            Directory.CreateDirectory(Path.GetDirectoryName(_wallpaperPath));
+            Directory.CreateDirectory(wallpaperDirectory);
             
             // Extract wallpaper from resources if it doesn't exist
             if (!File.Exists(_wallpaperPath))
@@ -116,7 +118,7 @@ namespace ClearGlass
             CheckForUpdatesAsync();
         }
 
-        private void ExtractWallpaperFromResources()
+        private void ExtractWallpaperFromResources(bool silent = false)
         {
             try
             {
@@ -134,7 +136,7 @@ namespace ClearGlass
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!silent)
             {
                 CustomMessageBox.Show(
                     $"Error extracting wallpaper: {ex.Message}",
@@ -339,10 +341,13 @@ namespace ClearGlass
         private async void OnClearGlassThemeClick(object sender, RoutedEventArgs e)
         {
             CancellationTokenSource? cts = null;
+            var buttonLabel = ClearGlassThemeButton.Content;
 
             try
             {
                 ClearGlassThemeButton.IsEnabled = false;
+                ClearGlassButton.IsEnabled = false;
+                ClearGlassThemeButton.Content = "Applying theme...";
 
                 // Create cancellation token with 2 minute timeout
                 cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -384,11 +389,25 @@ namespace ClearGlass
                     DesktopIconsToggle.IsChecked = false;
                 });
 
-                // Report result
+                // Explorer has settled. Apply transparency even if another theme setting failed.
+                ClearGlassThemeButton.Content = "Setting up TranslucentTB...";
+                OperationResult taskbar;
+                try
+                {
+                    await TranslucentTBService.ApplyAsync();
+                    taskbar = OperationResult.Succeeded("TranslucentTB");
+                }
+                catch (Exception ex)
+                {
+                    _log.LogError("TranslucentTB setup failed", ex);
+                    taskbar = OperationResult.Failed("TranslucentTB", 1, ex);
+                }
+                result = ThemeApplicationResult.FromResults(result.OperationResults.Append(taskbar));
+
                 if (result.Success)
                 {
                     CustomMessageBox.Show(
-                        "Clear Glass Theme applied successfully!\n\n" +
+                        "Clear Glass Theme and transparent taskbar applied!\n\n" +
                         result.Summary,
                         "Success",
                         MessageBoxButton.OK,
@@ -431,177 +450,142 @@ namespace ClearGlass
             finally
             {
                 cts?.Dispose();
+                ClearGlassThemeButton.Content = buttonLabel;
                 ClearGlassThemeButton.IsEnabled = true;
+                ClearGlassButton.IsEnabled = true;
             }
+        }
+
+        private static string RestorePointNotice(bool enabled) => enabled
+            ? "Clear Glass will try to create a system restore point."
+            : "Warning: No system restore point will be created.";
+
+        private static void ShowOptimizationWarning() =>
+            CustomMessageBox.Show(OptimizationService.PartialFailure, "Optimization incomplete",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        private static string OptimizationNotice(bool restore, bool cleanup) =>
+            "OneDrive will be uninstalled and syncing disabled. Finish syncing and download any online-only files you need first.\n\n" +
+            "This also limits app permissions and telemetry, changes Explorer, mouse and accessibility settings, and sets update active hours to 6 AM–midnight.\n\n" +
+            RestorePointNotice(restore) + "\n" +
+            (cleanup ? "Disk Cleanup will run." : "Disk Cleanup will be skipped.") + "\n\n";
+
+        private CancellationTokenSource? _runCountdown;
+        private bool _running;
+
+        private void OnCancelFullRun(object sender, RoutedEventArgs e) => _runCountdown?.Cancel();
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _runCountdown?.Cancel();
+            base.OnClosed(e);
         }
 
         private async void OnClearGlassClick(object sender, RoutedEventArgs e)
         {
-            var result = CustomMessageBox.Show(
-                "This will apply the complete Clear Glass experience:\n\n" +
-                "1. Optimize Windows settings (privacy, performance, services)\n" +
-                "2. Remove Windows AI components (Copilot, Recall, etc.)\n" +
-                "3. Remove unnecessary Windows bloatware\n" +
-                "4. Apply the Clear Glass theme (dark mode, left-aligned taskbar, etc.)\n\n" +
-                "A system restore point will be created before making changes.\n\n" +
-                "Do you want to continue?",
-                "Apply Complete Clear Glass Experience",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-
-            if (result == MessageBoxResult.Yes)
+            if (_running) return;
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var principal = new System.Security.Principal.WindowsPrincipal(identity);
+            if (!principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
             {
-                var totalStopwatch = Stopwatch.StartNew();
-                _log.LogSectionHeader("CLEAR GLASS FULL EXPERIENCE");
-                _log.LogInformation("User initiated complete Clear Glass experience");
+                RunStatus.Text = "Open ClearGlass.exe as administrator to run all steps.";
+                return;
+            }
 
-                // Show Copilot+ PC warning
-                var copilotWarning = CustomMessageBox.Show(
-                    "Windows Copilot+ PC Warning\n\n" +
-                    "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
-                    "1. Right-click the taskbar → Task Manager\n" +
-                    "2. Search for 'wsaifabricsvc' \n" +
-                    "3. Right-click it → End Task\n" +
-                    "4. Click 'Shut down' on the Windows warning popup\n" +
-                    "5. Return here and click OK\n\n" +
-                    "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
-                    "Windows Copilot+ PC Warning",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
+            bool restore = RestorePointCheckBox.IsChecked == true;
+            bool cleanup = DiskCleanupCheckBox.IsChecked == true;
+            _running = true;
+            HomePanel.IsEnabled = false;
+            RunStatus.Text = "";
+            RunStatus.ToolTip = null;
+            RunOverlay.Visibility = Visibility.Visible;
+            CancelFullRun.Visibility = Visibility.Visible;
+            RunProgress.Value = 0;
+            RunDetails.Text = "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
+                OptimizationNotice(restore, cleanup).Trim();
 
-                if (copilotWarning == MessageBoxResult.Cancel)
-                {
-                    _log.LogWarning("User cancelled at Copilot+ PC warning");
-                    return;
-                }
-
-                // Ask user if they want to apply additional tweaks
-                var tweaksResult = CustomMessageBox.Show(
-                    "Would you like to apply additional system tweaks?\n\n" +
-                    "This will apply:\n" +
-                    "• Remove OneDrive\n" +
-                    "• Disable Search Suggestions\n" +
-                    "• Disable Privacy Permissions\n" +
-                    "• Enable End Task in Taskbar\n" +
-                    "• Set This PC as Default\n" +
-                    "• Restore Classic Context Menu\n\n" +
-                    "These tweaks will be applied before the main Clear Glass functions.",
-                    "Apply Additional Tweaks",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-                _log.LogDetail($"Additional tweaks: {(tweaksResult == MessageBoxResult.Yes ? "Yes" : "No")}");
-
+            var failures = new List<string>();
+            var timer = Stopwatch.StartNew();
+            int completed = 0;
+            int count = restore ? 9 : 8;
+            async Task Step(string label, Func<Task> action)
+            {
+                RunHeading.Text = $"Step {completed + 1} of {count}";
+                RunDetails.Text = label;
+                _log.LogStep(completed + 1, count, label);
                 try
                 {
-                    ClearGlassButton.IsEnabled = false;
-
-                    // Show unified progress dialog
-                    ProgressDialog progressDialog = null!;
-                    progressDialog = new ProgressDialog(
-                        (step) => progressDialog?.UpdateProgress(step, 0),
-                        () => { }
-                    );
-                    progressDialog.Show();
-
-                    try
-                    {
-                        // Apply tweaks first if user chose to
-                        if (tweaksResult == MessageBoxResult.Yes)
-                        {
-                            _log.LogStep(1, 5, "Applying System Tweaks");
-                            progressDialog.UpdateProgress("Applying system tweaks...", 10);
-                            await ApplyAllTweaksSilent();
-                            _log.LogSuccess("System tweaks applied");
-                            progressDialog.UpdateProgress("System tweaks applied", 20);
-                        }
-                        else
-                        {
-                            _log.LogDetail("Skipping additional tweaks (user declined)");
-                        }
-
-                        // Run Windows settings optimization
-                        _log.LogStep(2, 5, "Optimizing Windows Settings");
-                        progressDialog.UpdateProgress("Optimizing Windows settings...", 30);
-                        await _optimizationService.TweakWindowsSettingsSilent();
-                        _log.LogSuccess("Windows settings optimized");
-                        progressDialog.UpdateProgress("Windows settings optimized", 40);
-
-                        // Run Windows AI component removal
-                        _log.LogStep(3, 5, "Removing Windows AI Components");
-                        _log.LogDetail("Removing Copilot, Recall, and other AI features...");
-                        progressDialog.UpdateProgress("Removing Windows AI components...", 50);
-                        await _optimizationService.RemoveWindowsAIOnlySilent();
-                        _log.LogSuccess("AI components removed");
-                        progressDialog.UpdateProgress("AI components removed", 60);
-
-                        // Run bloatware removal
-                        _log.LogStep(4, 5, "Removing Windows Bloatware");
-                        progressDialog.UpdateProgress("Removing Windows bloatware...", 65);
-                        await _bloatwareService.RemoveWindowsBloatwareSilent();
-                        _log.LogSuccess("Bloatware removed");
-                        progressDialog.UpdateProgress("Bloatware removed", 75);
-
-                        // Close progress dialog temporarily for Game Bar prompt
-                        progressDialog.Close();
-
-                        // Prompt user to reinstall Game Bar for controller support
-                        _log.LogDetail("Prompting user about Xbox Game Bar reinstallation...");
-                        await PromptForGameBarReinstall();
-
-                        // Reopen progress dialog for theme application
-                        progressDialog = new ProgressDialog(
-                            (step) => progressDialog?.UpdateProgress(step, 0),
-                            () => { }
-                        );
-                        progressDialog.Show();
-
-                        // Apply Clear Glass theme
-                        _log.LogStep(5, 5, "Applying Clear Glass Theme");
-                        progressDialog.UpdateProgress("Applying Clear Glass theme...", 90);
-                        await ApplyClearGlassThemeSilent();
-                        progressDialog.UpdateProgress("Theme applied", 100);
-
-                        // Close progress dialog
-                        progressDialog.Close();
-
-                        totalStopwatch.Stop();
-                        _log.LogSummary("CLEAR GLASS COMPLETE", 5, 0, totalStopwatch.Elapsed);
-                        _log.LogSuccess($"Full Clear Glass experience applied in {totalStopwatch.Elapsed.TotalSeconds:F1} seconds");
-
-                        // Single final success message
-                        CustomMessageBox.Show(
-                            "🎉 Clear Glass experience has been fully applied!\n\n" +
-                            "✅ Windows optimized and privacy enhanced\n" +
-                            "✅ AI components removed\n" +
-                            "✅ Bloatware cleaned up\n" +
-                            "✅ Modern glass theme applied\n\n" +
-                            "Some changes may require a system restart to take full effect.",
-                            "Clear Glass Complete!",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        progressDialog.Close();
-                        throw;
-                    }
+                    await action();
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not TimeoutException)
                 {
-                    _log.LogError($"Clear Glass experience failed: {ex.Message}", ex);
-                    CustomMessageBox.Show(
-                        $"Error applying Clear Glass experience: {ex.Message}",
-                        "Error",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
+                    failures.Add(label);
+                    _log.LogError($"{label} failed", ex);
                 }
-                finally
+                RunProgress.Value = ++completed * 100.0 / count;
+            }
+
+            try
+            {
+                using (var countdown = new CancellationTokenSource())
                 {
-                    ClearGlassButton.IsEnabled = true;
+                    _runCountdown = countdown;
+                    for (int seconds = 10; seconds > 0; seconds--)
+                    {
+                        RunHeading.Text = $"Starting in {seconds} seconds";
+                        await Task.Delay(1000, countdown.Token);
+                    }
+                    countdown.Token.ThrowIfCancellationRequested();
+                    _runCountdown = null;
                 }
+                CancelFullRun.Visibility = Visibility.Collapsed;
+                _log.LogSectionHeader("CLEAR GLASS FULL EXPERIENCE");
+                timer.Restart();
+                if (restore)
+                    await Step("System restore point", () => _optimizationService.CreateRestorePoint(reportFailure: true));
+
+                await Step("Windows settings and OneDrive removal", async () =>
+                {
+                    if (!await _optimizationService.OptimizeWindows(cleanup, deferSearchToTheme: true))
+                        throw new InvalidOperationException(OptimizationService.PartialFailure);
+                });
+                await Step("Windows AI removal", () => _optimizationService.RemoveWindowsAIOnlySilent());
+                await Step("App cleanup", () => _bloatwareService.RemoveWindowsBloatwareForFullRun());
+                await Step("Microsoft Edge removal", _bloatwareService.RemoveEdgeForFullRun);
+                await Step("Start menu cleanup", _bloatwareService.ClearStartMenuForFullRun);
+                await Step("Xbox Game Bar", () => FullRunScript.RunAsync(
+                    Path.Combine(AppContext.BaseDirectory, "Scripts", "EnsureGameBar.ps1")));
+                await Step("Clear Glass theme", () => ApplyClearGlassThemeSilent());
+                await Step("TranslucentTB clear taskbar", TranslucentTBService.ApplyAsync);
+
+                _log.LogSummary("CLEAR GLASS COMPLETE", completed - failures.Count, failures.Count, timer.Elapsed);
+                RunStatus.Text = failures.Count == 0
+                    ? "Finished. Restart Windows to apply all changes."
+                    : $"Finished with warnings. Check {failures[0]}" +
+                      (failures.Count > 1 ? $" and {failures.Count - 1} more." : ".");
+                RunStatus.ToolTip = failures.Count == 0 ? null :
+                    string.Join("\n", failures) + "\nLogs: " + Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClearGlass", "Logs");
+            }
+            catch (OperationCanceledException) when (_runCountdown?.IsCancellationRequested == true)
+            {
+                RunStatus.Text = "Canceled before any changes were made.";
+            }
+            catch (Exception ex)
+            {
+                _log.LogError("Full run stopped", ex);
+                RunStatus.Text = ex is TimeoutException ? ex.Message : "Run stopped. See the Clear Glass logs for details.";
+                RunStatus.ToolTip = ex.Message;
+            }
+            finally
+            {
+                _runCountdown = null;
+                RunOverlay.Visibility = Visibility.Collapsed;
+                HomePanel.IsEnabled = true;
+                _running = false;
             }
         }
+
 
         private async Task ApplyAllTweaks()
         {
@@ -616,7 +600,7 @@ namespace ClearGlass
                     MessageBoxImage.Information);
 
                 // Apply all tweaks in sequence
-                await RemoveOneDrive();
+                await _optimizationService.RemoveOneDrive();
                 await DisableSearchSuggestions();
                 await DisablePrivacyPermissions();
                 await EnableEndTask();
@@ -638,138 +622,6 @@ namespace ClearGlass
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
-        }
-
-        private async Task ApplyAllTweaksSilent()
-        {
-            try
-            {
-                // Apply all tweaks in sequence without user dialogs
-                await RemoveOneDriveSilent();
-                await DisableSearchSuggestionsSilent();
-                await DisablePrivacyPermissionsSilent();
-                await EnableEndTaskSilent();
-                await SetThisPCDefaultSilent();
-                await RestoreClassicMenuSilent();
-            }
-            catch (Exception ex)
-            {
-                // Log error but continue with main process
-                Debug.WriteLine($"Error applying tweaks silently: {ex.Message}");
-            }
-        }
-
-        private async Task RemoveOneDrive()
-        {
-            try
-            {
-                // Step 1: Kill OneDrive processes
-                foreach (var process in Process.GetProcessesByName("OneDrive"))
-                {
-                    process.Kill();
-                }
-
-                // Step 2: Try uninstalling via winget first
-                try
-                {
-                    if (await _wingetService.IsWingetInstalled())
-                    {
-                        var startInfo = new ProcessStartInfo
-                        {
-                            FileName = "winget",
-                            Arguments = "uninstall \"Microsoft OneDrive\" --silent",
-                            UseShellExecute = true,
-                            Verb = "runas"
-                        };
-
-                        using (var process = Process.Start(startInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-                    }
-                }
-                catch (Exception) { } // Continue if winget fails
-
-                // Step 3: Try uninstalling via built-in uninstaller
-                try
-                {
-                    var oneDrivePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive", "OneDrive.exe");
-                    if (File.Exists(oneDrivePath))
-                    {
-                        var startInfo = new ProcessStartInfo
-                        {
-                            FileName = oneDrivePath,
-                            Arguments = "/uninstall",
-                            UseShellExecute = true,
-                            Verb = "runas"
-                        };
-
-                        using (var process = Process.Start(startInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-                    }
-                }
-                catch (Exception) { } // Continue if uninstaller fails
-
-                // Step 4: Remove OneDrive from Windows Store if present
-                try
-                {
-                    var startInfo = new ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = "Get-AppxPackage *Microsoft.OneDrive* | Remove-AppxPackage",
-                        UseShellExecute = true,
-                        Verb = "runas"
-                    };
-
-                    using (var process = Process.Start(startInfo))
-                    {
-                        if (process != null)
-                        {
-                            await process.WaitForExitAsync();
-                        }
-                    }
-                }
-                catch (Exception) { } // Continue if Store removal fails
-
-                // Step 5: Clean up registry entries
-                try
-                {
-                    var startInfo = new ProcessStartInfo
-                    {
-                        FileName = "reg",
-                        Arguments = "delete \"HKEY_CLASSES_ROOT\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\" /f",
-                        UseShellExecute = true,
-                        Verb = "runas"
-                    };
-
-                    using (var process = Process.Start(startInfo))
-                    {
-                        if (process != null)
-                        {
-                            await process.WaitForExitAsync();
-                        }
-                    }
-
-                    startInfo.Arguments = "delete \"HKEY_CLASSES_ROOT\\Wow6432Node\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\" /f";
-                    using (var process = Process.Start(startInfo))
-                    {
-                        if (process != null)
-                        {
-                            await process.WaitForExitAsync();
-                        }
-                    }
-                }
-                catch (Exception) { } // Continue if registry cleanup fails
-            }
-            catch (Exception) { } // Continue if OneDrive removal fails
         }
 
         private async Task DisableSearchSuggestions()
@@ -1021,23 +873,43 @@ namespace ClearGlass
 
         private async void OnTweakSettingsClick(object sender, RoutedEventArgs e)
         {
+            bool restore = RestorePointCheckBox.IsChecked == true;
+            bool cleanup = DiskCleanupCheckBox.IsChecked == true;
             var result = CustomMessageBox.Show(
-                "This will modify various Windows settings to optimize your system. A restore point will be created before making changes. Do you want to continue?",
+                "This will modify various Windows settings to optimize your system.\n\n" +
+                OptimizationNotice(restore, cleanup) + "Do you want to continue?",
                 "Confirm Windows Settings Optimization",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
             if (result == MessageBoxResult.Yes)
             {
-                await _optimizationService.TweakWindowsSettings();
+                try
+                {
+                    if (restore)
+                        await _optimizationService.CreateRestorePoint();
+                    bool optimized = await _optimizationService.OptimizeWindows(cleanup);
+                    if (!optimized)
+                    {
+                        ShowOptimizationWarning();
+                        return;
+                    }
+                    CustomMessageBox.Show("Windows settings optimized and OneDrive removed. Restart Windows to apply all changes.",
+                        "Optimization complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    CustomMessageBox.Show(ex.Message, "Optimization incomplete", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
 
         private async void OnRemoveBloatwareClick(object sender, RoutedEventArgs e)
         {
+            bool restore = RestorePointCheckBox.IsChecked == true;
             var result = CustomMessageBox.Show(
                 "This will remove unnecessary Windows apps while keeping essential system components and useful applications.\n\n" +
-                "A system restore point will be created before making changes.\n\n" +
+                RestorePointNotice(restore) + "\n\n" +
                 "Do you want to continue?",
                 "Confirm Windows Bloatware Removal",
                 MessageBoxButton.YesNo,
@@ -1045,7 +917,7 @@ namespace ClearGlass
 
             if (result == MessageBoxResult.Yes)
             {
-                await _bloatwareService.RemoveWindowsBloatwareWithStartMenuChoice();
+                await _bloatwareService.RemoveWindowsBloatwareWithStartMenuChoice(createRestorePoint: restore);
 
                 // Prompt user to reinstall Game Bar for controller support
                 await PromptForGameBarReinstall();
@@ -1054,12 +926,14 @@ namespace ClearGlass
 
         private async void OnRunOptimizationClick(object sender, RoutedEventArgs e)
         {
+            bool restore = RestorePointCheckBox.IsChecked == true;
+            bool cleanup = DiskCleanupCheckBox.IsChecked == true;
             var result = CustomMessageBox.Show(
                 "This will:\n\n" +
                 "1. Optimize Windows settings (privacy, performance, services)\n" +
                 "2. Remove Windows AI components (Copilot, Recall, etc.)\n" +
                 "3. Remove unnecessary Windows bloatware\n\n" +
-                "A system restore point will be created before making changes.\n\n" +
+                OptimizationNotice(restore, cleanup) +
                 "Do you want to continue?",
                 "Confirm Full Windows Optimization",
                 MessageBoxButton.YesNo,
@@ -1084,45 +958,32 @@ namespace ClearGlass
                 if (copilotWarning == MessageBoxResult.Cancel)
                     return;
 
-                // Ask user if they want to apply additional tweaks
-                var tweaksResult = CustomMessageBox.Show(
-                    "Would you like to apply additional system tweaks?\n\n" +
-                    "This will apply:\n" +
-                    "• Remove OneDrive\n" +
-                    "• Disable Search Suggestions\n" +
-                    "• Disable Privacy Permissions\n" +
-                    "• Enable End Task in Taskbar\n" +
-                    "• Set This PC as Default\n" +
-                    "• Restore Classic Context Menu\n\n" +
-                    "These tweaks will be applied before the main optimization functions.",
-                    "Apply Additional Tweaks",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
                 try
                 {
-                    // Apply tweaks first if user chose to
-                    if (tweaksResult == MessageBoxResult.Yes)
-                    {
-                        await ApplyAllTweaksSilent();
-                    }
+                    if (restore)
+                        await _optimizationService.CreateRestorePoint();
 
                     // Run Windows settings optimization
-                    await _optimizationService.TweakWindowsSettings();
+                    bool optimized = await _optimizationService.OptimizeWindows(cleanup);
                     
                     // Run Windows AI components removal
                     await _optimizationService.RemoveWindowsAIOnly();
                     
                     // Run bloatware removal
-                    await _bloatwareService.RemoveWindowsBloatwareWithStartMenuChoice();
+                    await _bloatwareService.RemoveWindowsBloatwareWithStartMenuChoice(createRestorePoint: false);
 
                     // Prompt user to reinstall Game Bar for controller support
                     await PromptForGameBarReinstall();
 
+                    if (!optimized)
+                    {
+                        ShowOptimizationWarning();
+                        return;
+                    }
                     CustomMessageBox.Show(
                         "Full Windows optimization completed successfully!\n\n" +
                         "The optimization included:\n" +
-                        (tweaksResult == MessageBoxResult.Yes ? "• System tweaks applied\n" : "") +
+                        "• OneDrive removal and desktop tweaks\n" +
                         "• Windows settings optimization\n" +
                         "• Windows AI components removal\n" +
                         "• Windows bloatware removal\n\n" +
@@ -1181,24 +1042,25 @@ namespace ClearGlass
                     try
                     {
                         // Create directory if it doesn't exist
-                        Directory.CreateDirectory(Path.GetDirectoryName(_autologonPath));
+                        Directory.CreateDirectory(_toolsDirectory);
+                        var autologonPath = Path.Combine(_toolsDirectory, "Autologon.exe");
 
                         // Download Autologon if it doesn't exist
-                        if (!File.Exists(_autologonPath))
+                        if (!File.Exists(autologonPath))
                         {
                             using (var client = new HttpClient())
                             {
                                 var response = await client.GetAsync("https://download.sysinternals.com/files/AutoLogon.zip");
                                 response.EnsureSuccessStatusCode();
 
-                                var zipPath = Path.Combine(Path.GetDirectoryName(_autologonPath), "Autologon.zip");
+                                var zipPath = Path.Combine(_toolsDirectory, "Autologon.zip");
                                 using (var fs = new FileStream(zipPath, FileMode.Create))
                                 {
                                     await response.Content.CopyToAsync(fs);
                                 }
 
                                 // Extract the zip
-                                System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, Path.GetDirectoryName(_autologonPath), true);
+                                System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, _toolsDirectory, true);
                                 
                                 // Clean up zip file
                                 File.Delete(zipPath);
@@ -1208,7 +1070,7 @@ namespace ClearGlass
                         // Launch Autologon
                         Process.Start(new ProcessStartInfo
                         {
-                            FileName = _autologonPath,
+                            FileName = autologonPath,
                             UseShellExecute = true,
                             Verb = "runas" // Run as administrator
                         });
@@ -1257,7 +1119,7 @@ namespace ClearGlass
                 }
                 else
                 {
-                    var sortedApps = _installedApps.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
+                    var sortedApps = _originalKeepAppsList.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
                     _installedApps = new ObservableCollection<WindowsApp>(sortedApps);
                     AppsListView.ItemsSource = _installedApps;
                     _originalKeepAppsList = sortedApps;
@@ -1290,7 +1152,7 @@ namespace ClearGlass
             };
         }
 
-        private async void OnApplyKeepAppsClick(object sender, RoutedEventArgs e)
+        private void OnApplyKeepAppsClick(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -1311,8 +1173,10 @@ namespace ClearGlass
 
                 if (result == MessageBoxResult.Yes)
                 {
-                    // Update the essential apps list with selected apps
-                    _bloatwareService.UpdateSessionEssentialApps(_installedApps);
+                    if (_installedApps == null)
+                        throw new InvalidOperationException("The protected apps list has not loaded yet.");
+
+                    _bloatwareService.UpdateSessionEssentialApps(_originalKeepAppsList);
 
                     CustomMessageBox.Show(
                         "Protected apps list has been updated successfully!\n\n" +
@@ -1458,7 +1322,7 @@ namespace ClearGlass
             try
             {
                 var result = CustomMessageBox.Show(
-                    "This will completely remove Microsoft OneDrive from your system.\n\n" +
+                    "This will uninstall Microsoft OneDrive and disable syncing on this PC.\n\n" +
                     "Before proceeding:\n" +
                     "1. Make sure to stop OneDrive sync\n" +
                     "2. Back up any important files from OneDrive folders\n" +
@@ -1470,111 +1334,7 @@ namespace ClearGlass
 
                 if (result == MessageBoxResult.Yes)
                 {
-                    // Step 1: Kill OneDrive processes
-                    foreach (var process in Process.GetProcessesByName("OneDrive"))
-                    {
-                        process.Kill();
-                    }
-
-                    // Step 2: Try uninstalling via winget first
-                    try
-                    {
-                        if (await _wingetService.IsWingetInstalled())
-                        {
-                            var startInfo = new ProcessStartInfo
-                            {
-                                FileName = "winget",
-                                Arguments = "uninstall \"Microsoft OneDrive\" --silent",
-                                UseShellExecute = true,
-                                Verb = "runas" // Run as administrator
-                            };
-
-                            using (var process = Process.Start(startInfo))
-                            {
-                                if (process != null)
-                                {
-                                    await process.WaitForExitAsync();
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception) { } // Continue if winget fails
-
-                    // Step 3: Try uninstalling via built-in uninstaller
-                    try
-                    {
-                        var oneDrivePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "OneDrive", "OneDrive.exe");
-                        if (File.Exists(oneDrivePath))
-                        {
-                            var startInfo = new ProcessStartInfo
-                            {
-                                FileName = oneDrivePath,
-                                Arguments = "/uninstall",
-                                UseShellExecute = true,
-                                Verb = "runas"
-                            };
-
-                            using (var process = Process.Start(startInfo))
-                            {
-                                if (process != null)
-                                {
-                                    await process.WaitForExitAsync();
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception) { } // Continue if uninstaller fails
-
-                    // Step 4: Remove OneDrive from Windows Store if present
-                    try
-                    {
-                        var startInfo = new ProcessStartInfo
-                        {
-                            FileName = "powershell.exe",
-                            Arguments = "Get-AppxPackage *Microsoft.OneDrive* | Remove-AppxPackage",
-                            UseShellExecute = true,
-                            Verb = "runas"
-                        };
-
-                        using (var process = Process.Start(startInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-                    }
-                    catch (Exception) { } // Continue if Store removal fails
-
-                    // Step 5: Clean up registry entries
-                    try
-                    {
-                        var startInfo = new ProcessStartInfo
-                        {
-                            FileName = "reg",
-                            Arguments = "delete \"HKEY_CLASSES_ROOT\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\" /f",
-                            UseShellExecute = true,
-                            Verb = "runas"
-                        };
-
-                        using (var process = Process.Start(startInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-
-                        startInfo.Arguments = "delete \"HKEY_CLASSES_ROOT\\Wow6432Node\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\" /f";
-                        using (var process = Process.Start(startInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-                    }
-                    catch (Exception) { } // Continue if registry cleanup fails
+                    await _optimizationService.RemoveOneDrive();
 
                     CustomMessageBox.Show(
                         "OneDrive has been removed from your system.\n\n" +
@@ -1720,7 +1480,8 @@ namespace ClearGlass
                 // Check and install winget if needed
                 if (!await _wingetService.IsWingetInstalled())
                 {
-                    button.Content = "Installing Winget...";
+                    if (button != null)
+                        button.Content = "Installing Winget...";
                     await _wingetService.InstallWinget();
                 }
 
@@ -1768,7 +1529,8 @@ namespace ClearGlass
                 // Check and install winget if needed
                 if (!await _wingetService.IsWingetInstalled())
                 {
-                    button.Content = "Installing Winget...";
+                    if (button != null)
+                        button.Content = "Installing Winget...";
                     await _wingetService.InstallWinget();
                 }
 
@@ -1816,7 +1578,8 @@ namespace ClearGlass
                 // Check and install winget if needed
                 if (!await _wingetService.IsWingetInstalled())
                 {
-                    button.Content = "Installing Winget...";
+                    if (button != null)
+                        button.Content = "Installing Winget...";
                     await _wingetService.InstallWinget();
                 }
 
@@ -1989,7 +1752,7 @@ namespace ClearGlass
                         RedirectStandardOutput = false
                     };
 
-                    using (Process process = Process.Start(startInfo))
+                    using (var process = Process.Start(startInfo))
                     {
                         if (process == null)
                         {
@@ -2056,6 +1819,7 @@ namespace ClearGlass
 
         private async void OnUninstallAppsClick(object sender, RoutedEventArgs e)
         {
+            bool restore = RestorePointCheckBox.IsChecked == true;
             // Use the full, unfiltered list to get all selected apps
             var selectedApps = _originalAppsList.Where(app => app.IsSelected).ToList();
             if (!selectedApps.Any())
@@ -2070,11 +1834,11 @@ namespace ClearGlass
 
             var result = CustomMessageBox.Show(
                 $"Are you sure you want to uninstall {selectedApps.Count} selected application(s)?\n\n" +
+                RestorePointNotice(restore) + "\n\n" +
                 "The uninstallation process will:\n" +
-                "1. Create a system restore point\n" +
-                "2. Run the application's native uninstaller or platform-specific uninstaller\n" +
-                "3. Scan for and remove leftover files\n" +
-                "4. Scan for and remove leftover registry entries\n\n" +
+                "1. Run the application's native uninstaller or platform-specific uninstaller\n" +
+                "2. Scan for and remove leftover files\n" +
+                "3. Scan for and remove leftover registry entries\n\n" +
                 "Would you like to automatically remove leftover files and registry entries?",
                 "Confirm Uninstall",
                 MessageBoxButton.YesNo,
@@ -2103,7 +1867,7 @@ namespace ClearGlass
                     var app = selectedApps[i];
 
                     // Detect Steam games by 'Steam App' in app.Id
-                    if (app.Id != null && app.Id.Contains("Steam App "))
+                    if (app.Id?.Contains("Steam App ") == true)
                     {
                         // Extract the Steam App ID number
                         var match = System.Text.RegularExpressions.Regex.Match(app.Id, @"Steam App (\d+)");
@@ -2148,10 +1912,16 @@ namespace ClearGlass
                         continue;
                     }
 
+                    if (string.IsNullOrWhiteSpace(app.Id))
+                    {
+                        failedApps.Add($"{app.Name}: Missing package ID.");
+                        continue;
+                    }
+
                     // Handle non-Steam apps
                     try
                     {
-                        await _uninstallService.UninstallAppThoroughly(app.Id, app.Name, progress, !restorePointCreated, true);
+                        await _uninstallService.UninstallAppThoroughly(app.Id, app.Name, progress, restore && !restorePointCreated, true);
                         restorePointCreated = true;
                         _installedAppsCollection.Remove(app);
                     }
@@ -2668,7 +2438,7 @@ namespace ClearGlass
             try
             {
                 var (hasUpdate, latestVersion, downloadUrl) = await _updateService.CheckForUpdates();
-                if (hasUpdate)
+                if (!_running && hasUpdate && latestVersion != null && !string.IsNullOrWhiteSpace(downloadUrl))
                 {
                     var result = MessageBox.Show(
                         $"A new version of Clear Glass ({latestVersion}) is available. Would you like to update now?",
@@ -2837,9 +2607,7 @@ namespace ClearGlass
 
                 try
                 {
-                    // Use the silent version to avoid popups
-                    var optimizationService = new OptimizationService();
-                    await optimizationService.RemoveWindowsAIOnlySilent();
+                    await _optimizationService.RemoveWindowsAIOnly();
                 }
                 catch (Exception ex)
                 {
@@ -2849,281 +2617,6 @@ namespace ClearGlass
         }
 
         // Silent versions of tweak methods for unified progress experience
-        private async Task RemoveOneDriveSilent()
-        {
-            try
-            {
-                foreach (var process in Process.GetProcessesByName("OneDrive"))
-                {
-                    process.Kill();
-                }
-
-                try
-                {
-                    if (await _wingetService.IsWingetInstalled())
-                    {
-                        var oneDriveStartInfo = new ProcessStartInfo
-                        {
-                            FileName = "winget",
-                            Arguments = "uninstall \"Microsoft OneDrive\" --silent",
-                            UseShellExecute = true,
-                            Verb = "runas",
-                            CreateNoWindow = true
-                        };
-
-                        using (var process = Process.Start(oneDriveStartInfo))
-                        {
-                            if (process != null)
-                            {
-                                await process.WaitForExitAsync();
-                            }
-                        }
-                    }
-                }
-                catch (Exception) { }
-
-                string script = @"
-                    Remove-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'OneDrive' -ErrorAction SilentlyContinue
-                    Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'OneDrive' -ErrorAction SilentlyContinue
-                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' -Name 'DisablePersonalSync' -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
-                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' -Name 'DisableFileSyncNGSC' -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue
-                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace' -Name '{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}' -Value '' -ErrorAction SilentlyContinue
-                    Remove-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}' -Recurse -Force -ErrorAction SilentlyContinue
-                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace' -Name '{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}' -Value '' -ErrorAction SilentlyContinue
-                    Remove-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}' -Recurse -Force -ErrorAction SilentlyContinue
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "RemoveOneDriveSilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var oneDriveScriptStartInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(oneDriveScriptStartInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private async Task DisableSearchSuggestionsSilent()
-        {
-            try
-            {
-                string script = @"
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'BingSearchEnabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'CortanaConsent' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'SearchboxTaskbarMode' -Value 1 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'AllowSearchToUseLocation' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'AllowCortana' -Value 0 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "DisableSearchSilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var searchScriptStartInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(searchScriptStartInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private async Task DisablePrivacyPermissionsSilent()
-        {
-            try
-            {
-                string script = @"
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo' -Name 'Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\Control Panel\International\User Profile' -Name 'HttpAcceptLanguageOptOut' -Value 1 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'Start_TrackProgs' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338393Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-353694Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338389Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-310093Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SystemPaneSuggestionsEnabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'ShowSyncProviderNotifications' -Value 0 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "DisablePrivacySilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var privacyScriptStartInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(privacyScriptStartInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private async Task EnableEndTaskSilent()
-        {
-            try
-            {
-                string script = @"
-                    if (!(Test-Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings')) {
-                        New-Item -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Force
-                    }
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Name 'TaskbarEndTask' -Value 1 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "EnableEndTaskSilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var endTaskScriptStartInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(endTaskScriptStartInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private async Task SetThisPCDefaultSilent()
-        {
-            try
-            {
-                string script = @"
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'LaunchTo' -Value 1 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "SetThisPCDefaultSilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(startInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private async Task RestoreClassicMenuSilent()
-        {
-            try
-            {
-                string script = @"
-                    # Restore classic context menu
-                    if (!(Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32')) {
-                        New-Item -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Force | Out-Null
-                    }
-                    Set-ItemProperty -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Name '(Default)' -Value '' -Type String -Force
-
-                    # Restart Explorer to apply changes
-                    Stop-Process -Name explorer -Force
-                    Start-Process explorer
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "RestoreClassicMenuSilent.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(startInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { }
-        }
-
         private async Task ApplyClearGlassThemeSilent()
         {
             _log.LogSubsection("Applying Clear Glass Theme (Silent Mode)");
@@ -3138,6 +2631,7 @@ namespace ClearGlass
                 var settings = new ThemeSettings
                 {
                     IsDarkMode = true,
+                    RefreshExplorer = true,
                     IsTaskbarCentered = false,
                     IsTaskViewEnabled = false,
                     IsSearchVisible = false,
@@ -3149,7 +2643,7 @@ namespace ClearGlass
                 if (!File.Exists(_wallpaperPath))
                 {
                     _log.LogDetail("Extracting wallpaper from embedded resources...");
-                    ExtractWallpaperFromResources();
+                    ExtractWallpaperFromResources(silent: true);
                     await Task.Delay(200, cts.Token);
                     _log.LogSuccess("Wallpaper extracted successfully");
                 }
@@ -3179,17 +2673,19 @@ namespace ClearGlass
                 }
                 else
                 {
-                    _log.LogWarning($"Theme application completed with issues: {result.Summary}");
+                    throw new InvalidOperationException(result.Summary);
                 }
             }
             catch (OperationCanceledException)
             {
                 _log.LogWarning("Theme application timed out after 2 minutes");
+                throw;
             }
             catch (Exception ex)
             {
                 _log.LogError($"Error applying theme silently: {ex.Message}", ex);
+                throw;
             }
         }
     }
-} 
+}

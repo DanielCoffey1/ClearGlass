@@ -574,9 +574,9 @@ namespace ClearGlass.Services.Features
         /// <summary>
         /// Applies pending changes asynchronously with Explorer restart and stabilization wait
         /// </summary>
-        public async Task<OperationResult> ApplyPendingChangesAsync(CancellationToken cancellationToken = default)
+        public async Task<OperationResult> ApplyPendingChangesAsync(CancellationToken cancellationToken = default, bool forceRefresh = false)
         {
-            if (!_restartPending)
+            if (!_restartPending && !forceRefresh)
             {
                 _log.LogDetail("No pending changes - Explorer restart not required");
                 return OperationResult.Succeeded("ExplorerRestart", 1, "No restart needed");

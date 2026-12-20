@@ -1,6 +1,7 @@
 # Windows AI Components Removal Script
 # Comprehensive removal of Windows AI features including Copilot, Recall, and related components
 # Requires administrative privileges
+param([switch]$Silent)
 
 If (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]'Administrator')) {
     Start-Process PowerShell.exe -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"{0}`"" -f $PSCommandPath) -Verb RunAs
@@ -94,6 +95,7 @@ function Update-Progress {
         [string]$Details = ""
     )
     
+    if ($Silent) { return }
     if ($Controls.StatusLabel) {
         $Controls.StatusLabel.Text = $Status
         $Controls.StatusLabel.Refresh()
@@ -152,7 +154,7 @@ function Run-Trusted([String]$command) {
 }
 
 # Initialize progress window
-$progressControls = Show-ProgressWindow
+$progressControls = if ($Silent) { @{} } else { Show-ProgressWindow }
 
 # Main removal process
 try {
@@ -178,7 +180,10 @@ try {
     $hives = @('HKLM', 'HKCU')
     foreach ($hive in $hives) {
         Reg.exe add "$hive\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" /v 'TurnOffWindowsCopilot' /t REG_DWORD /d '1' /f *>$null
-        Reg.exe add "$hive\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v 'DisableAIDataAnalysis' /t REG_DWORD /d '1' /f *>$null
+        # OptimizeWindows normally owns this policy. Retain the standalone AI action.
+        if ((Get-ItemPropertyValue -LiteralPath "${hive}:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" -Name DisableAIDataAnalysis -ErrorAction SilentlyContinue) -ne 1) {
+            Reg.exe add "$hive\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v 'DisableAIDataAnalysis' /t REG_DWORD /d '1' /f *>$null
+        }
         Reg.exe add "$hive\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v 'AllowRecallEnablement' /t REG_DWORD /d '0' /f *>$null
         Reg.exe add "$hive\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v 'DisableClickToDo' /t REG_DWORD /d '1' /f *>$null
         Reg.exe add "$hive\SOFTWARE\Microsoft\Windows\Shell\Copilot\BingChat" /v 'IsUserEligible' /t REG_DWORD /d '0' /f *>$null
@@ -189,7 +194,9 @@ try {
     Reg.exe add 'HKCU\Software\Microsoft\input\Settings' /v 'InsightsEnabled' /t REG_DWORD /d '0' /f *>$null
 
     Update-Progress -Controls $progressControls -Status "Disabling Copilot in Windows Search..." -Progress 15 -Details "Removing Copilot integration from Windows Search"
-    Reg.exe add 'HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer' /v 'DisableSearchBoxSuggestions' /t REG_DWORD /d '1' /f *>$null
+    if ((Get-ItemPropertyValue -LiteralPath 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer' -Name DisableSearchBoxSuggestions -ErrorAction SilentlyContinue) -ne 1) {
+        Reg.exe add 'HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer' /v 'DisableSearchBoxSuggestions' /t REG_DWORD /d '1' /f *>$null
+    }
 
     Update-Progress -Controls $progressControls -Status "Disabling Copilot in Microsoft Edge..." -Progress 20 -Details "Removing Copilot features from Microsoft Edge browser"
     Reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Edge' /v 'CopilotCDPPageContext' /t REG_DWORD /d '0' /f *>$null
@@ -250,10 +257,6 @@ try {
             
             # Try to delete the service
             sc.exe delete WSAIFabricSvc *>$null
-        }
-        else {
-            # Service doesn't exist, just set the registry to be safe
-            Reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Services\WSAIFabricSvc' /v 'Start' /t REG_DWORD /d '4' /f *>$null
         }
     }
     catch {
@@ -446,25 +449,12 @@ foreach ($choice in $aipackages) {
                 $users += $sid
             }
             New-Item "$store\EndOfLife\$sid\$PackageFullName" -force
-            remove-appxpackage -package $PackageFullName -User $sid 
         } 
         remove-appxpackage -package $PackageFullName -allusers
     }
 }
 '@
     Set-Content -Path $packageRemovalPath -Value $code -Force 
-
-    Update-Progress -Controls $progressControls -Status "Configuring Execution Policy..." -Progress 60 -Details "Setting up PowerShell execution policy for script execution"
-    # Configure execution policy for script execution
-    try {
-        Set-ExecutionPolicy Unrestricted -Force -ErrorAction Stop
-    }
-    catch {
-        # Handle group policy restricted execution policy via registry
-        $ogExecutionPolicy = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell' -Name 'ExecutionPolicy' -ErrorAction SilentlyContinue
-        Reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell' /v 'EnableScripts' /t REG_DWORD /d '1' /f >$null
-        Reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell' /v 'ExecutionPolicy' /t REG_SZ /d 'Unrestricted' /f >$null
-    }
 
     Update-Progress -Controls $progressControls -Status "Removing AI Appx Packages..." -Progress 70 -Details "Uninstalling Windows AI packages using system privileges"
     $command = "&$env:TEMP\aiPackageRemoval.ps1"
@@ -657,24 +647,25 @@ Remove-Item "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCac
     Run-Trusted -command $command
     Start-Sleep 1
 
-    Update-Progress -Controls $progressControls -Status "Cleaning Up Temporary Files..." -Progress 100 -Details "Removing temporary files and restoring execution policy"
-    # Cleanup temporary files and restore execution policy
+    Update-Progress -Controls $progressControls -Status "Cleaning Up Temporary Files..." -Progress 100 -Details "Removing temporary files"
+    # Clean up temporary files
     Remove-Item $packageRemovalPath -Force
     Remove-Item $subScript -Force
-
-    if ($ogExecutionPolicy) {
-        Reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell' /v 'ExecutionPolicy' /t REG_SZ /d $ogExecutionPolicy /f >$null
-    }
 
     Update-Progress -Controls $progressControls -Status "Windows AI Removal Complete!" -Progress 100 -Details "All Windows AI components have been successfully removed from your system"
 
     # Show completion message
-    [System.Windows.Forms.MessageBox]::Show("Windows AI removal has completed successfully!`n`nA system restart is recommended to ensure all changes take effect.", "Windows AI Removal Complete", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
+    if (!$Silent) {
+        [System.Windows.Forms.MessageBox]::Show("Windows AI removal has completed successfully!`n`nA system restart is recommended to ensure all changes take effect.", "Windows AI Removal Complete", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
+    }
 
 }
 catch {
+    if ($Silent) { throw }
     Update-Progress -Controls $progressControls -Status "Error Occurred!" -Progress 100 -Details "An error occurred during the removal process: $($_.Exception.Message)"
-    [System.Windows.Forms.MessageBox]::Show("An error occurred during the Windows AI removal process:`n`n$($_.Exception.Message)", "Error", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+    if (!$Silent) {
+        [System.Windows.Forms.MessageBox]::Show("An error occurred during the Windows AI removal process:`n`n$($_.Exception.Message)", "Error", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+    }
 }
 finally {
     # Close the progress window

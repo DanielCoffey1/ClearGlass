@@ -1,7 +1,7 @@
 # Clear Glass
 
 [![License: Custom Non-Commercial](https://img.shields.io/badge/License-Custom%20Non--Commercial-blue.svg)](LICENSE)
-[![Download Latest](https://img.shields.io/github/downloads/daniel1017/ClearGlass/latest/total?label=Download%20Latest)](https://github.com/daniel1017/ClearGlass/releases/latest)
+[![Download Latest](https://img.shields.io/github/downloads/DanielCoffey1/ClearGlass/latest/total?label=Download%20Latest)](https://github.com/DanielCoffey1/ClearGlass/releases/latest)
 
 Clear Glass is a modern Windows optimization application designed to enhance system performance and privacy. Built with a sleek glass-effect UI, it provides powerful tools for Windows system optimization and customization.
 
@@ -9,7 +9,7 @@ Clear Glass is a modern Windows optimization application designed to enhance sys
 
 ### Pre-built Installer
 
-1. Download the latest `ClearGlassSetup.exe` from the releases page
+1. Download the latest `ClearGlassSetup.exe` from the [releases page](https://github.com/DanielCoffey1/ClearGlass/releases/latest)
 2. Run the installer with administrator privileges
 3. Follow the installation wizard
 4. Launch Clear Glass from the Start menu
@@ -31,9 +31,25 @@ Clear Glass is a modern Windows optimization application designed to enhance sys
 
 ## Features
 
+### Run Clear Glass
+
+Launch ClearGlass.exe as administrator. **Run Clear Glass** starts a 10-second countdown. Cancel during the countdown to leave the PC unchanged. The full run uses the two main-menu checkboxes and skips Clear Glass confirmation and completion dialogs. Standalone actions keep their own prompts.
+
+The run optimizes Windows, removes OneDrive and AI components, performs app cleanup (including Office, McAfee, Norton and Edge), clears Start pins for all users, checks Xbox Game Bar and applies the theme. Keep Apps selections apply to general Store app cleanup. Game Bar stays installed if healthy. If missing, Clear Glass attempts a silent installation through WinGet and checks the current user's package registration.
+
+Both **Clear Glass Theme** and **Run Clear Glass** apply the theme, then use WinGet to install [TranslucentTB](https://apps.microsoft.com/detail/9PF4KZ2VN4W9) if missing. It sets the taskbar background to Clear, disables appearance overrides, and starts the app for the current user. The Store package supplies its own startup task. If previously disabled, enable TranslucentTB in Settings > Apps > Startup. The first existing [settings file](https://translucenttb.github.io/config) is backed up as `settings.json.before-clearglass.bak` beside the original. The standalone theme button skips system optimization and app removal.
+
+The main window reports completion or warnings. Hover over a warning for details. Logs are in `%LOCALAPPDATA%\ClearGlass\Logs`. Windows and external uninstallers may still require interaction. A script timeout stops subsequent steps without terminating an in-progress system change.
+
 ### Windows Optimization
 
-Comprehensive system optimization tools that:
+**Optimize Settings**, **Run Optimization**, and **Run Clear Glass** all use the same Windows optimization script. Each uninstalls OneDrive and disables sync. Finish syncing and download any online-only files you need before continuing. Clear Glass leaves personal sync folders in place.
+
+The combined WinForge and Clear Glass settings restrict app permissions and telemetry, change Explorer and mouse behavior, adjust accessibility shortcuts, and set Windows Update active hours from 6 AM to midnight. Restart Windows to apply desktop changes.
+
+The restore point and Disk Cleanup checkboxes reset to enabled on launch. Preview the optimization plan without making changes with `powershell.exe -NoProfile -File .\Scripts\OptimizeWindows.ps1 -Preview`. Add `-SkipDiskCleanup` to preview the plan without temporary file removal or Disk Cleanup.
+
+Optimization features include the following.
 
 - Create system restore points for safety
 - Clean temporary files and perform disk cleanup

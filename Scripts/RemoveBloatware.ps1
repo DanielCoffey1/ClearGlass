@@ -1,23 +1,37 @@
+param([switch]$SkipRestorePoint, [switch]$Unattended)
+
 # Suppress warnings
 $ProgressPreference = 'SilentlyContinue'
 $WarningPreference = 'SilentlyContinue'
 
-# Create Restore Point
-Write-Host 'Creating system restore point...' -ForegroundColor Cyan
-try {
-    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name 'SystemRestorePointCreationFrequency' -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
-    Enable-ComputerRestore -Drive 'C:\' -ErrorAction SilentlyContinue
-    Checkpoint-Computer -Description 'Before ClearGlass Bloatware Removal' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction SilentlyContinue
-    Write-Host 'Restore point created successfully' -ForegroundColor Green
-} catch {
-    Write-Host 'Could not create restore point. Continuing with bloatware removal...' -ForegroundColor Yellow
+if (-not $SkipRestorePoint) {
+    Write-Host 'Creating system restore point...' -ForegroundColor Cyan
+    $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+    $name = 'SystemRestorePointCreationFrequency'
+    $previous = Get-ItemPropertyValue -Path $key -Name $name -ErrorAction SilentlyContinue
+    try {
+        Set-ItemProperty -Path $key -Name $name -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+        Enable-ComputerRestore -Drive 'C:\' -ErrorAction SilentlyContinue
+        Checkpoint-Computer -Description 'Before ClearGlass Bloatware Removal' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
+        Write-Host 'Restore point created successfully' -ForegroundColor Green
+    } catch {
+        Write-Host 'Could not create restore point. Continuing with bloatware removal...' -ForegroundColor Yellow
+    } finally {
+        if ($null -eq $previous) {
+            Remove-ItemProperty -Path $key -Name $name -ErrorAction SilentlyContinue
+        } else {
+            Set-ItemProperty -Path $key -Name $name -Value $previous -Type DWord -Force
+        }
+    }
 }
 
 # Check for McAfee and remove it
 Write-Host 'Checking for McAfee products...' -ForegroundColor Cyan
 
 # Method 1: Check using WMI
-$mcafeeProducts = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like '*McAfee*' }
+# Take one inventory for both product checks.
+$installedProducts = Get-WmiObject -Class Win32_Product
+$mcafeeProducts = $installedProducts | Where-Object { $_.Name -like '*McAfee*' }
 
 # Method 2: Check Program Files directories
 $programFiles = [Environment]::GetFolderPath('ProgramFiles')
@@ -160,7 +174,7 @@ if ($mcafeeFound) {
 Write-Host 'Checking for Norton products...' -ForegroundColor Cyan
 
 # Method 1: Check using WMI
-$nortonProducts = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like '*Norton*' }
+$nortonProducts = $installedProducts | Where-Object { $_.Name -like '*Norton*' }
 
 # Method 2: Check Program Files directories
 $nortonPaths = @(
@@ -303,20 +317,23 @@ Write-Host 'Checking for Microsoft 365/Office/OneNote...' -ForegroundColor Cyan
 
 # Check Program Files location
 $officePath = "C:\Program Files\Microsoft Office"
-if (Test-Path $officePath) {
+# Legacy Office setup uses an external XML file that can require user input.
+# In a full run use registered quiet uninstallers and silent WinGet instead.
+if (!$Unattended -and (Test-Path $officePath)) {
     Write-Host "Found Microsoft Office installation in Program Files. Attempting to remove..." -ForegroundColor Yellow
     
+    $setupSucceeded = $false
     # Try using Office Setup for both Office and OneNote
     $setupPath = Join-Path $officePath "Office16\setup.exe"
     if (Test-Path $setupPath) {
         try {
             Write-Host "Running Office setup.exe uninstaller for Office..." -ForegroundColor Cyan
-            Start-Process -FilePath $setupPath -ArgumentList "/uninstall ProPlus /config C:\Windows\Temp\uninstall.xml" -Wait -NoNewWindow
+            $office = Start-Process -PassThru -FilePath $setupPath -ArgumentList "/uninstall ProPlus /config C:\Windows\Temp\uninstall.xml" -Wait -NoNewWindow
             Write-Host "Successfully initiated Office uninstallation" -ForegroundColor Green
             
             Write-Host "Running Office setup.exe uninstaller for OneNote..." -ForegroundColor Cyan
-            Start-Process -FilePath $setupPath -ArgumentList "/uninstall OneNote /config C:\Windows\Temp\uninstall.xml" -Wait -NoNewWindow
-            Write-Host "Successfully initiated OneNote uninstallation" -ForegroundColor Green
+            $note = Start-Process -PassThru -FilePath $setupPath -ArgumentList "/uninstall OneNote /config C:\Windows\Temp\uninstall.xml" -Wait -NoNewWindow
+            $setupSucceeded = $office.ExitCode -eq 0 -and $note.ExitCode -eq 0
             $removed++
         } catch {
             Write-Host "Failed to run Office/OneNote uninstaller: $($_.Exception.Message)" -ForegroundColor Red
@@ -324,9 +341,9 @@ if (Test-Path $officePath) {
         }
     }
 
-    # Also try using the Office Deployment Tool
+    # Only fall back to the deployment tool if setup did not run successfully.
     $odtPath = Join-Path $officePath "deployment\setup.exe"
-    if (Test-Path $odtPath) {
+    if (!$setupSucceeded -and (Test-Path $odtPath)) {
         try {
             Write-Host "Running Office Deployment Tool uninstaller..." -ForegroundColor Cyan
             Start-Process -FilePath $odtPath -ArgumentList "/configure", "C:\Windows\Temp\uninstall.xml" -Wait -NoNewWindow
@@ -339,40 +356,11 @@ if (Test-Path $officePath) {
     }
 }
 
-# Check for Store versions
-$microsoft365 = Get-AppxPackage -Name "*Microsoft.Office.Desktop*" -AllUsers -ErrorAction SilentlyContinue
-$oneNote = Get-AppxPackage -Name "*Microsoft.Office.OneNote*" -AllUsers -ErrorAction SilentlyContinue
-
-if ($microsoft365) {
-    try {
-        Write-Host "Found Microsoft 365 Store version. Attempting to remove..." -ForegroundColor Yellow
-        Remove-AppxPackage -Package $microsoft365.PackageFullName -AllUsers -ErrorAction Stop
-        Write-Host "Successfully removed Microsoft 365 Store version" -ForegroundColor Green
-        $removed++
-    } catch {
-        Write-Host "Failed to remove Microsoft 365 Store version: $($_.Exception.Message)" -ForegroundColor Red
-        $skipped++
-    }
-}
-
-if ($oneNote) {
-    try {
-        Write-Host "Found OneNote Store version. Attempting to remove..." -ForegroundColor Yellow
-        Remove-AppxPackage -Package $oneNote.PackageFullName -AllUsers -ErrorAction Stop
-        Write-Host "Successfully removed OneNote Store version" -ForegroundColor Green
-        $removed++
-    } catch {
-        Write-Host "Failed to remove OneNote Store version: $($_.Exception.Message)" -ForegroundColor Red
-        $skipped++
-    }
-}
+# Store editions are handled once in the Appx pass below.
 
 # Try registry uninstall strings
 Write-Host "Checking registry for Office/OneNote uninstall strings..." -ForegroundColor Cyan
-$uninstallKeys = @(
-    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
-)
+$officeCommands = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
 foreach ($key in $uninstallKeys) {
     if (Test-Path $key) {
@@ -380,8 +368,9 @@ foreach ($key in $uninstallKeys) {
             try {
                 $displayName = (Get-ItemProperty -Path $_.PSPath).DisplayName
                 if ($displayName -like "*Microsoft 365*" -or $displayName -like "*Office*" -or $displayName -like "*OneNote*") {
-                    $uninstallString = (Get-ItemProperty -Path $_.PSPath).UninstallString
-                    if ($uninstallString) {
+                    $entry = Get-ItemProperty -Path $_.PSPath
+                    $uninstallString = if ($Unattended) { $entry.QuietUninstallString } else { $entry.UninstallString }
+                    if ($uninstallString -and $officeCommands.Add($uninstallString)) {
                         Write-Host "Found product in registry: $displayName" -ForegroundColor Yellow
                         
                         if ($uninstallString -match '^"([^"]+)"(.*)') {
@@ -416,10 +405,10 @@ foreach ($key in $uninstallKeys) {
 Write-Host "Checking for Microsoft 365/OneNote via winget..." -ForegroundColor Cyan
 
 # Check for Office
-$wingetCheck = winget list --id "Microsoft.Office" --exact --accept-source-agreements 2>&1
+$wingetCheck = winget list --id "Microsoft.Office" --exact --accept-source-agreements --disable-interactivity 2>&1
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Found Microsoft 365 via winget. Attempting to remove..." -ForegroundColor Yellow
-    winget uninstall --id "Microsoft.Office" --silent --accept-source-agreements 2>&1
+    winget uninstall --id "Microsoft.Office" --silent --accept-source-agreements --disable-interactivity 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Host "Successfully removed Microsoft 365 via winget" -ForegroundColor Green
         $removed++
@@ -430,10 +419,10 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # Check for OneNote
-$wingetCheck = winget list --id "Microsoft.Office.OneNote" --exact --accept-source-agreements 2>&1
+$wingetCheck = winget list --id "Microsoft.Office.OneNote" --exact --accept-source-agreements --disable-interactivity 2>&1
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Found OneNote via winget. Attempting to remove..." -ForegroundColor Yellow
-    winget uninstall --id "Microsoft.Office.OneNote" --silent --accept-source-agreements 2>&1
+    winget uninstall --id "Microsoft.Office.OneNote" --silent --accept-source-agreements --disable-interactivity 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Host "Successfully removed OneNote via winget" -ForegroundColor Green
         $removed++
@@ -443,59 +432,36 @@ if ($LASTEXITCODE -eq 0) {
     }
 }
 
-# Check for Windows Copilot and its preview feature
-Write-Host 'Checking for Windows Copilot and Preview...' -ForegroundColor Cyan
-
-# Remove Copilot app package
-$copilotApp = Get-AppxPackage -Name "Microsoft.Windows.Copilot" -AllUsers -ErrorAction SilentlyContinue
-if ($copilotApp) {
-    try {
-        Write-Host "Found Windows Copilot app. Attempting to remove..." -ForegroundColor Yellow
-        Remove-AppxPackage -Package $copilotApp.PackageFullName -AllUsers -ErrorAction Stop
-        Write-Host "Successfully removed Windows Copilot app" -ForegroundColor Green
-        $removed++
-    } catch {
-        Write-Host "Failed to remove Windows Copilot app: $($_.Exception.Message)" -ForegroundColor Red
-        $skipped++
-    }
-} else {
-    Write-Host "Windows Copilot app not found on the system" -ForegroundColor Green
+if ($Unattended) {
+    $remainingOffice = Get-ItemProperty -Path ($uninstallKeys | ForEach-Object { "$_\*" }) -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -match '^Microsoft (365|Office|OneNote)\b' }
 }
 
-# Disable Copilot Preview in taskbar
-Write-Host "Disabling Windows Copilot Preview in taskbar..." -ForegroundColor Cyan
-try {
-    # Create/modify registry keys to disable Copilot
-    $registryPaths = @(
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced',
-        'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot'
-    )
-
-    foreach ($path in $registryPaths) {
-        if (-not (Test-Path $path)) {
-            New-Item -Path $path -Force | Out-Null
-        }
-    }
-
-    # Disable Copilot button in taskbar
-    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'ShowCopilotButton' -Value 0 -Type DWord -Force
-    
-    # Disable Copilot via policy
-    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -Name 'TurnOffWindowsCopilot' -Value 1 -Type DWord -Force
-
-    # Restart Explorer to apply changes
-    Get-Process -Name explorer | Stop-Process -Force
-    Write-Host "Successfully disabled Windows Copilot Preview in taskbar" -ForegroundColor Green
-} catch {
-    Write-Host "Failed to disable Windows Copilot Preview: $($_.Exception.Message)" -ForegroundColor Red
+# The AI step normally applies these policies first. Standalone cleanup still covers them.
+$advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+$copilot = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot'
+if ((Get-ItemPropertyValue -LiteralPath $advanced -Name ShowCopilotButton -ErrorAction SilentlyContinue) -ne 0) {
+    if (!(Test-Path -LiteralPath $advanced)) { New-Item -Path $advanced -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $advanced -Name ShowCopilotButton -Value 0 -Type DWord -Force
+}
+if ((Get-ItemPropertyValue -LiteralPath $copilot -Name TurnOffWindowsCopilot -ErrorAction SilentlyContinue) -ne 1) {
+    if (!(Test-Path -LiteralPath $copilot)) { New-Item -Path $copilot -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $copilot -Name TurnOffWindowsCopilot -Value 1 -Type DWord -Force
 }
 
 # Get all installed UWP apps for all users
-$apps = Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object {
-    $app = $_.Name
-    $keep = @('__APP_NAMES_PLACEHOLDER__')
-    -not ($keep -contains $app)
+$keep = @('__APP_NAMES_PLACEHOLDER__')
+$essentialPatterns = @('__ESSENTIAL_PREFIXES__')
+function Test-ProtectedApp([string]$Name) {
+    if ($Name -in $keep) { return $true }
+    foreach ($pattern in $essentialPatterns) {
+        if ($Name -like $pattern) { return $true }
+    }
+    return $false
 }
+$apps = Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue |
+    Where-Object { !(Test-ProtectedApp $_.Name) } |
+    Sort-Object -Property PackageFullName -Unique
 
 $total = @($apps).Count
 $current = 0
@@ -530,4 +496,6 @@ Write-Host "Successfully removed: $removed" -ForegroundColor Green
 Write-Host "System required: $essential" -ForegroundColor Green
 if ($skipped -gt 0) {
     Write-Host "Protected components: $skipped" -ForegroundColor Yellow
-} 
+}
+
+if ($Unattended -and $remainingOffice) { exit 2 }

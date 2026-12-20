@@ -502,10 +502,10 @@ namespace ClearGlass.Services
                 _log.LogStep(4, totalSteps, "Applying System Changes");
                 progress?.Report(new ThemeApplicationProgress("Applying changes...", (++currentStep * 100) / totalSteps));
 
-                if (_taskbarService.HasPendingChanges)
+                if (_taskbarService.HasPendingChanges || settings.RefreshExplorer)
                 {
                     _log.LogDetail("Pending changes detected - Explorer restart required");
-                    var explorerResult = await _taskbarService.ApplyPendingChangesAsync(cancellationToken);
+                    var explorerResult = await _taskbarService.ApplyPendingChangesAsync(cancellationToken, settings.RefreshExplorer);
                     results.Add(explorerResult);
 
                     if (explorerResult.Success)

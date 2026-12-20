@@ -153,5 +153,10 @@ if ($Force) {
 
 RemoveEdge
 
+if ($Silent -and ((Test-Path "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") -or
+                  (Test-Path "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"))) {
+    exit 2
+}
+
 Write-Output ""
 Write-Output "Script completed." 

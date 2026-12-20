@@ -2,6 +2,7 @@ using System;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Diagnostics;
 using System.Reflection;
 using System.IO;
@@ -13,8 +14,8 @@ namespace ClearGlass.Services
     public class UpdateService
     {
         private readonly HttpClient _httpClient;
-        private const string GITHUB_API_URL = "https://api.github.com/repos/daniel1017/ClearGlass/releases/latest";
-        private const string GITHUB_RELEASE_URL = "https://github.com/daniel1017/ClearGlass/releases/latest";
+        private const string GITHUB_API_URL = "https://api.github.com/repos/DanielCoffey1/ClearGlass/releases/latest";
+        private const string GITHUB_RELEASE_URL = "https://github.com/DanielCoffey1/ClearGlass/releases/latest";
 
         public UpdateService()
         {
@@ -22,7 +23,7 @@ namespace ClearGlass.Services
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "ClearGlass");
         }
 
-        public async Task<(bool hasUpdate, string latestVersion, string downloadUrl)> CheckForUpdates()
+        public async Task<(bool hasUpdate, string? latestVersion, string? downloadUrl)> CheckForUpdates()
         {
             try
             {
@@ -35,12 +36,12 @@ namespace ClearGlass.Services
 
                 // Remove 'v' prefix if present and parse version
                 var latestVersionStr = releaseInfo.TagName.TrimStart('v');
-                if (Version.TryParse(latestVersionStr, out Version latestVersion))
+                if (Version.TryParse(latestVersionStr, out var latestVersion))
                 {
                     if (latestVersion > currentVersion)
                     {
                         // Find the setup installer asset
-                        var setupAsset = releaseInfo.Assets?.Find(a => a.Name.EndsWith("Setup.exe"));
+                        var setupAsset = releaseInfo.Assets?.Find(a => a?.Name == "ClearGlassSetup.exe");
                         return (true, latestVersionStr, setupAsset?.BrowserDownloadUrl);
                     }
                 }
@@ -95,14 +96,18 @@ namespace ClearGlass.Services
 
         private class GitHubRelease
         {
-            public string TagName { get; set; }
-            public List<GitHubAsset> Assets { get; set; }
+            [JsonPropertyName("tag_name")]
+            public string? TagName { get; set; }
+            [JsonPropertyName("assets")]
+            public List<GitHubAsset?>? Assets { get; set; }
         }
 
         private class GitHubAsset
         {
-            public string Name { get; set; }
-            public string BrowserDownloadUrl { get; set; }
+            [JsonPropertyName("name")]
+            public string? Name { get; set; }
+            [JsonPropertyName("browser_download_url")]
+            public string? BrowserDownloadUrl { get; set; }
         }
     }
 } 

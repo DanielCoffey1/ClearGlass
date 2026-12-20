@@ -29,7 +29,7 @@ namespace ClearGlass.Services.Registry
         /// <summary>
         /// Gets a value from the registry with type conversion and error handling
         /// </summary>
-        public static T GetValue<T>(string keyPath, string valueName, T defaultValue = default)
+        public static T? GetValue<T>(string keyPath, string valueName, T? defaultValue = default)
         {
             try
             {
@@ -215,7 +215,7 @@ namespace ClearGlass.Services.Registry
         /// <summary>
         /// Gets a value from HKEY_LOCAL_MACHINE registry with type conversion and error handling
         /// </summary>
-        public static T GetMachineValue<T>(string keyPath, string valueName, T defaultValue = default)
+        public static T? GetMachineValue<T>(string keyPath, string valueName, T? defaultValue = default)
         {
             try
             {

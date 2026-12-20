@@ -4,6 +4,7 @@
 param (
     [switch]$Silent = $true,
     [switch]$AllUsers,
+    [switch]$DeferExplorerRestart,
     [string]$User
 )
 
@@ -95,13 +96,15 @@ function ReplaceStartMenuForAllUsers {
     $userPathString = $env:USERPROFILE -Replace ('\\' + $env:USERNAME + '$'), "\*\AppData\Local\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState"
     $usersStartMenuPaths = get-childitem -path $userPathString
 
-    # Go through all users and replace the start menu file
-    ForEach ($startMenuPath in $usersStartMenuPaths) {
-        ReplaceStartMenu $startMenuTemplate "$($startMenuPath.Fullname)\start2.bin"
-    }
-
     # Also replace the start menu file for the default user profile
     $defaultStartMenuPath = $env:USERPROFILE -Replace ('\\' + $env:USERNAME + '$'), '\Default\AppData\Local\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState'
+
+    # Default gets its own copy below, even if its LocalState already exists.
+    foreach ($startMenuPath in $usersStartMenuPaths) {
+        if ($startMenuPath.FullName -ne $defaultStartMenuPath) {
+            ReplaceStartMenu $startMenuTemplate "$($startMenuPath.FullName)\start2.bin"
+        }
+    }
 
     # Create folder if it doesn't exist
     if (-not (Test-Path $defaultStartMenuPath)) {
@@ -182,7 +185,7 @@ if ($AllUsers) {
     Write-Output ""
 }
 
-RestartExplorer
+if (!$DeferExplorerRestart) { RestartExplorer }
 
 Write-Output ""
 Write-Output "Script completed! Start menu has been cleared and recommendations have been disabled."

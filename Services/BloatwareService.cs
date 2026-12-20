@@ -26,6 +26,7 @@ namespace ClearGlass.Services
             "Microsoft.Windows.StartMenuExperienceHost",
             "Microsoft.Windows.Cortana",
             "Microsoft.WindowsStore",
+            "28017CharlesMilette.TranslucentTB",
             "Microsoft.AAD.BrokerPlugin",
             "Microsoft.AccountsControl",
             "Microsoft.Windows.Photos",
@@ -94,7 +95,8 @@ namespace ClearGlass.Services
                         foreach (var app in appList.OrderBy(a => a.Name))
                         {
                             app.DisplayName = GetDisplayName(app.Name);
-                            app.IsSelected = defaultEssentialApps.Any(e => app.Name.StartsWith(e, StringComparison.OrdinalIgnoreCase));
+                            app.IsSelected = _sessionEssentialApps.Contains(app.Name, StringComparer.OrdinalIgnoreCase)
+                                || defaultEssentialApps.Any(e => app.Name.StartsWith(e, StringComparison.OrdinalIgnoreCase));
                             apps.Add(app);
                         }
                         _logger.LogInformation("Found {Count} installed apps", appList.Count);
@@ -213,18 +215,18 @@ namespace ClearGlass.Services
             }
         }
 
-        public async Task RemoveWindowsBloatware(IEnumerable<WindowsApp> appsToKeep, bool clearStartMenu = true)
+        public async Task RemoveWindowsBloatware(IEnumerable<WindowsApp> appsToKeep, bool clearStartMenu = true, bool createRestorePoint = true)
         {
             _logger.LogOperationStart("Removing Windows bloatware");
             
             // Ask user about Edge removal
-            bool removeEdge = await AskUserAboutEdgeRemoval();
+            bool removeEdge = AskUserAboutEdgeRemoval();
             
-            string scriptPath = await CreateRemovalScript(appsToKeep);
+            string scriptPath = await CreateRemovalScript(appsToKeep.Where(a => a.IsSelected).Select(a => a.Name));
 
             try
             {
-                await ExecuteRemovalScript(scriptPath);
+                await ExecuteRemovalScript(scriptPath, createRestorePoint);
                 _logger.LogOperationComplete("Removing Windows bloatware");
                 
                 // Remove Edge if user requested it
@@ -258,60 +260,52 @@ namespace ClearGlass.Services
             await RemoveWindowsBloatware(apps, clearStartMenu);
         }
 
-        public async Task RemoveWindowsBloatwareWithStartMenuChoice(IEnumerable<WindowsApp> appsToKeep)
+        public async Task RemoveWindowsBloatwareWithStartMenuChoice(IEnumerable<WindowsApp> appsToKeep, bool createRestorePoint = true)
         {
-            bool clearStartMenu = await AskUserAboutStartMenuClearing();
-            await RemoveWindowsBloatware(appsToKeep, clearStartMenu);
+            bool clearStartMenu = AskUserAboutStartMenuClearing();
+            await RemoveWindowsBloatware(appsToKeep, clearStartMenu, createRestorePoint);
         }
 
-        public async Task RemoveWindowsBloatwareWithStartMenuChoice()
+        public async Task RemoveWindowsBloatwareWithStartMenuChoice(bool createRestorePoint = true)
         {
             var apps = await GetInstalledApps();
-            await RemoveWindowsBloatwareWithStartMenuChoice(apps);
+            await RemoveWindowsBloatwareWithStartMenuChoice(apps, createRestorePoint);
         }
 
-        public async Task RemoveWindowsBloatwareSilent()
+        public async Task RemoveWindowsBloatwareForFullRun()
         {
+            // The full run already handled OneDrive, restore points and AI policies.
+            // Use the session choices directly instead of taking a second package inventory.
+            var keep = new HashSet<string>(_sessionEssentialApps, StringComparer.OrdinalIgnoreCase)
+            {
+                "Microsoft.OneDrive", "Microsoft.MicrosoftSkyDrive",
+                "Microsoft.XboxGamingOverlay", "Microsoft.DesktopAppInstaller", "Microsoft.StorePurchaseApp"
+            };
+
+            string scriptPath = await CreateRemovalScript(keep);
             try
             {
-                _logger.LogOperationStart("Removing Windows bloatware silently");
-                
-                // Use default settings for silent operation
-                bool removeEdge = true; // Default to removing Edge in silent mode for complete Clear Glass experience
-                bool clearStartMenu = true; // Default to clearing start menu
-                
-                var apps = await GetInstalledApps();
-                string scriptPath = await CreateRemovalScript(apps);
-
-                try
-                {
-                    await ExecuteRemovalScript(scriptPath);
-                    _logger.LogOperationComplete("Removing Windows bloatware silently");
-                    
-                    // Remove Edge if enabled
-                    if (removeEdge)
-                    {
-                        await RemoveMicrosoftEdge();
-                    }
-                    
-                    // Clear start menu after bloatware removal
-                    if (clearStartMenu)
-                    {
-                        await ClearStartMenu();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError("Error during silent bloatware removal", ex);
-                }
-                finally
-                {
-                    CleanupScript(scriptPath);
-                }
+                await FullRunScript.RunAsync(scriptPath, "-SkipRestorePoint", "-Unattended");
             }
-            catch (Exception ex)
+            finally
             {
-                _logger.LogError("Error during silent bloatware removal", ex);
+                CleanupScript(scriptPath);
+            }
+        }
+
+        public Task RemoveEdgeForFullRun() =>
+            FullRunScript.RunAsync(Path.Combine(AppContext.BaseDirectory, "Scripts", "RemoveEdge.ps1"), "-Force", "-Silent");
+
+        public async Task ClearStartMenuForFullRun()
+        {
+            string path = await CreateStartMenuScript();
+            try
+            {
+                await FullRunScript.RunAsync(path, "-Silent", "-AllUsers", "-DeferExplorerRestart");
+            }
+            finally
+            {
+                CleanupScript(path);
             }
         }
 
@@ -320,7 +314,7 @@ namespace ClearGlass.Services
             await ClearStartMenu();
         }
 
-        private async Task<bool> AskUserAboutStartMenuClearing()
+        private bool AskUserAboutStartMenuClearing()
         {
             var result = CustomMessageBox.Show(
                 "Would you like to clear the Windows Start Menu and disable recommendations?\n\n" +
@@ -336,7 +330,7 @@ namespace ClearGlass.Services
             return result == MessageBoxResult.Yes;
         }
 
-        private async Task<bool> AskUserAboutEdgeRemoval()
+        private bool AskUserAboutEdgeRemoval()
         {
             var result = CustomMessageBox.Show(
                 "Would you like to remove Microsoft Edge during this cleanup?\n\n" +
@@ -362,7 +356,7 @@ namespace ClearGlass.Services
                 
                 // Get the directory where the executable is located
                 string exePath = Assembly.GetExecutingAssembly().Location;
-                string exeDir = Path.GetDirectoryName(exePath);
+                string exeDir = AppContext.BaseDirectory;
                 
                 _logger.LogInformation("Executable path: {Path}", exePath);
                 _logger.LogInformation("Executable directory: {Path}", exeDir);
@@ -460,21 +454,24 @@ namespace ClearGlass.Services
             }
         }
 
-        private async Task<string> CreateRemovalScript(IEnumerable<WindowsApp> appsToKeep)
+        private async Task<string> CreateRemovalScript(IEnumerable<string> appsToKeep)
         {
             try
             {
                 string scriptPath = Path.Combine(Path.GetTempPath(), TEMP_SCRIPT_NAME);
                 string scriptContent = await LoadRemovalScriptContent();
                 
-                var selectedApps = appsToKeep.Where(a => a.IsSelected).Select(a => a.Name).ToList();
+                var selectedApps = appsToKeep.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 _logger.LogInformation("Creating removal script with {Count} apps to keep: {Apps}", 
                     selectedApps.Count, 
                     string.Join(", ", selectedApps));
 
                 scriptContent = scriptContent.Replace(
                     "__APP_NAMES_PLACEHOLDER__", 
-                    string.Join("','", selectedApps)
+                    string.Join("','", selectedApps.Select(name => name.Replace("'", "''")))
+                ).Replace(
+                    "__ESSENTIAL_PREFIXES__",
+                    string.Join("','", defaultEssentialApps.Select(prefix => prefix + "*"))
                 );
 
                 await File.WriteAllTextAsync(scriptPath, scriptContent);
@@ -488,7 +485,7 @@ namespace ClearGlass.Services
             }
         }
 
-        private async Task ExecuteRemovalScript(string scriptPath)
+        private async Task ExecuteRemovalScript(string scriptPath, bool createRestorePoint)
         {
             try
             {
@@ -496,7 +493,8 @@ namespace ClearGlass.Services
                 var startInfo = new ProcessStartInfo()
                 {
                     FileName = POWERSHELL_PATH,
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"" +
+                                (createRestorePoint ? "" : " -SkipRestorePoint"),
                     UseShellExecute = true,
                     Verb = "runas",
                     CreateNoWindow = false,
@@ -605,20 +603,6 @@ namespace ClearGlass.Services
                 .Where(p => !string.IsNullOrWhiteSpace(p));
 
             return string.Join(" ", parts);
-        }
-
-        private void ShowStartupMessage()
-        {
-            var message = "Starting Windows bloatware removal. This will remove unnecessary Windows apps while keeping selected ones.\n\n" +
-                         "McAfee and Norton products will also be removed if they are installed.\n\n" +
-                         "A system restore point will be created before making changes.";
-            
-            _logger.LogInformation("Showing startup message to user");
-            CustomMessageBox.Show(
-                message,
-                "Starting Bloatware Removal",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
         }
 
         private void ShowSuccessMessage(bool clearStartMenu)
@@ -782,4 +766,4 @@ namespace ClearGlass.Services
             }
         }
     }
-} 
+}

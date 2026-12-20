@@ -426,7 +426,7 @@
     </Window.Resources>
 
     <Grid>
-        <Border CornerRadius="10" 
+        <Border x:Name="HomePanel" CornerRadius="10"
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
@@ -620,8 +620,9 @@
                 </StackPanel>
 
                 <!-- Action buttons section -->
-                <Grid Grid.Row="2" Margin="0,10,0,10">
+                <Grid Grid.Row="2" Margin="0,4,0,0">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -649,6 +650,7 @@
                             Grid.Column="0"
                             Style="{StaticResource ActionButton}"
                             Margin="0,0,10,15"
+                            ToolTip="Apply the theme and set up TranslucentTB for a clear taskbar. Installs TranslucentTB if missing."
                             x:Name="ClearGlassThemeButton"
                             Click="OnClearGlassThemeClick"/>
 
@@ -660,17 +662,30 @@
                             x:Name="WindowsOptimizationButton"
                             Click="OnWindowsOptimizationClick"/>
 
-                    <Button Content="Run Clear Glass" 
-                            Grid.Row="2"
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center"
+                                Orientation="Horizontal" Margin="0,0,0,12">
+                        <CheckBox x:Name="RestorePointCheckBox" IsChecked="True"
+                                  Content="Create a restore point" Foreground="{StaticResource TextPrimary}"
+                                  VerticalContentAlignment="Center" Margin="0,0,20,0"
+                                  ToolTip="Before optimization, bloatware removal or uninstalling apps. Resets when Clear Glass restarts."/>
+                        <CheckBox x:Name="DiskCleanupCheckBox" IsChecked="True"
+                                  Content="Run Disk Cleanup" Foreground="{StaticResource TextPrimary}"
+                                  VerticalContentAlignment="Center"
+                                  ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
+                    </StackPanel>
+
+                    <Button Content="Run Clear Glass"
+                            Grid.Row="3"
                             Grid.ColumnSpan="2"
                             Style="{StaticResource ActionButton}"
                             Width="200"
-                            Margin="0,0,0,20"
+                            Margin="0,0,0,8"
+                            ToolTip="Starts automatically after a 10-second countdown. Click Cancel to stop before changes begin."
                             x:Name="ClearGlassButton"
                             Click="OnClearGlassClick"/>
 
                     <!-- Tiny buttons -->
-                    <StackPanel Grid.Row="3" 
+                    <StackPanel Grid.Row="4"
                               Grid.ColumnSpan="2"
                               Orientation="Horizontal" 
                               HorizontalAlignment="Center"
@@ -715,6 +730,10 @@
                 </Grid>
             </Grid>
         </Border>
+
+        <TextBlock x:Name="RunStatus" Margin="26,0,26,17" VerticalAlignment="Bottom"
+                   Foreground="{StaticResource TextPrimary}" TextAlignment="Center"
+                   TextWrapping="Wrap" FontSize="12"/>
 
         <!-- Addons Overlay -->
         <Border x:Name="AddonsOverlay"
@@ -990,7 +1009,7 @@
                                              FontWeight="SemiBold"
                                              Foreground="{StaticResource TextPrimary}"
                                              Margin="0,0,0,5"/>
-                                    <TextBlock Text="This will optimize various Windows settings including: disabling telemetry and data collection, optimizing visual effects for performance, adjusting power settings for better responsiveness, and configuring privacy settings. A system restore point will be created before making changes."
+                                    <TextBlock Text="Remove OneDrive, restrict telemetry and app permissions, and adjust Explorer, input, power and Windows Update settings."
                                              TextWrapping="Wrap"
                                              Foreground="{StaticResource TextSecondary}"
                                              LineHeight="20"/>
@@ -1020,7 +1039,7 @@
                                              FontWeight="SemiBold"
                                              Foreground="{StaticResource TextPrimary}"
                                              Margin="0,0,0,5"/>
-                                    <TextBlock Text="This will remove unnecessary Windows apps while keeping essential system components and useful applications. A system restore point will be created before making changes."
+                                    <TextBlock Text="This will remove unnecessary Windows apps while keeping essential system components and useful applications."
                                              TextWrapping="Wrap"
                                              Foreground="{StaticResource TextSecondary}"
                                              LineHeight="20"/>
@@ -1080,7 +1099,7 @@
                                              FontWeight="SemiBold"
                                              Foreground="{StaticResource TextPrimary}"
                                              Margin="0,0,0,5"/>
-                                    <TextBlock Text="This will perform a complete system optimization including Windows settings tweaks and bloatware removal. A system restore point will be created before making changes."
+                                    <TextBlock Text="Optimize Windows settings, remove OneDrive, and remove Windows AI components and bloatware."
                                              TextWrapping="Wrap"
                                              Foreground="{StaticResource TextSecondary}"
                                              LineHeight="20"/>
@@ -1328,7 +1347,7 @@
                                              FontWeight="SemiBold"
                                              Foreground="{StaticResource TextPrimary}"
                                              Margin="0,0,0,5"/>
-                                    <TextBlock Text="This will completely remove Microsoft OneDrive from your system using multiple methods to ensure thorough removal. Before proceeding, make sure to stop OneDrive sync and back up any important files. This is a safe operation but requires proper preparation to avoid data loss."
+                                    <TextBlock Text="Uninstall OneDrive and disable sync. Finish syncing and download any online-only files you need before continuing."
                                              TextWrapping="Wrap"
                                              Foreground="{StaticResource TextSecondary}"
                                              LineHeight="20"/>
@@ -1889,5 +1908,19 @@
                 </StackPanel>
             </Border>
         </Border>
+        <Border x:Name="RunOverlay" Visibility="Collapsed" Background="#FA161B24"
+                Margin="10" CornerRadius="10" Padding="32">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="RUN CLEAR GLASS" Foreground="#80CFFF" FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock x:Name="RunHeading" FontSize="24" Foreground="White"
+                           FontWeight="SemiBold" Margin="0,8,0,16"/>
+                <TextBlock x:Name="RunDetails" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                           Foreground="#E0E7F0" Margin="0,0,0,18"/>
+                <ProgressBar x:Name="RunProgress" Height="5" Maximum="100" Background="#344257"
+                             BorderThickness="0" Foreground="#80CFFF"/>
+                <Button x:Name="CancelFullRun" Content="Cancel" Style="{StaticResource ActionButton}"
+                        Width="150" Margin="0,22,0,0" Click="OnCancelFullRun"/>
+            </StackPanel>
+        </Border>
     </Grid>
-</Window> 
+</Window>

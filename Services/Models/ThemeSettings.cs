@@ -10,6 +10,9 @@ namespace ClearGlass.Services.Models
         /// </summary>
         public bool IsDarkMode { get; set; }
 
+        // A full run defers the Start menu refresh until taskbar changes are ready.
+        public bool RefreshExplorer { get; set; }
+
         /// <summary>
         /// Gets or sets whether the taskbar is centered
         /// </summary>

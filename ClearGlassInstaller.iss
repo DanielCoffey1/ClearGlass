@@ -3,10 +3,11 @@
 
 [Setup]
 AppName=ClearGlass
-AppVersion=2.0.0
+AppVersion=2.1.0
+VersionInfoVersion=2.1.0.0
 AppPublisher=Daniel Coffey
 AppPublisherURL=https://clearglass.app
-DefaultDirName={pf}\ClearGlass
+DefaultDirName={autopf}\ClearGlass
 DefaultGroupName=ClearGlass
 OutputDir=.
 OutputBaseFilename=ClearGlassSetup
@@ -15,7 +16,8 @@ SolidCompression=yes
 DisableProgramGroupPage=yes
 CreateAppDir=yes
 SetupIconFile="clearglass.ico"
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Files]
 Source: "bin\Release\net6.0-windows\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

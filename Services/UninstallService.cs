@@ -26,7 +26,10 @@ namespace ClearGlass.Services
 
         public async Task UninstallAppThoroughly(string packageId, string appName, IProgress<string> progress, bool createRestorePoint = true, bool autoRemoveLeftovers = false)
         {
-            if (packageId != null && packageId.Contains("Steam App "))
+            if (string.IsNullOrWhiteSpace(packageId))
+                throw new ArgumentException("A package ID is required.", nameof(packageId));
+
+            if (packageId.Contains("Steam App "))
             {
                 progress.Report("Steam games must be uninstalled through Steam. Skipping...");
                 return;
