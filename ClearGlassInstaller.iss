@@ -3,8 +3,8 @@
 
 [Setup]
 AppName=ClearGlass
-AppVersion=2.1.0
-VersionInfoVersion=2.1.0.0
+AppVersion=2.1.1
+VersionInfoVersion=2.1.1.0
 AppPublisher=Daniel Coffey
 AppPublisherURL=https://clearglass.app
 DefaultDirName={autopf}\ClearGlass
@@ -30,5 +30,38 @@ Name: "{commondesktop}\ClearGlass"; Filename: "{app}\ClearGlass.exe"; Tasks: des
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"
 
+[Registry]
+Root: HKLM; Subkey: "Software\ClearGlass"; ValueType: string; ValueName: "Uninstaller"; ValueData: "{uninstallexe}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+
+[Code]
+function OpenProcess(Access: DWORD; Inherit: BOOL; ProcessId: DWORD): THandle;
+  external 'OpenProcess@kernel32.dll stdcall uninstallonly';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall uninstallonly';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall uninstallonly';
+
+function InitializeUninstall(): Boolean;
+var
+  AppPid: Integer;
+  AppHandle: THandle;
+begin
+  Result := True;
+  AppPid := StrToIntDef(ExpandConstant('{param:ClearGlassPid|0}'), 0);
+  if AppPid <= 0 then Exit;
+
+  { Release the running EXE and runtime DLLs before removing installed files. }
+  AppHandle := OpenProcess($00100000, False, AppPid);
+  if AppHandle = 0 then
+  begin
+    Result := DLLGetLastError = 87; { Process already exited. }
+    Exit;
+  end;
+  try
+    Result := WaitForSingleObject(AppHandle, 30000) = 0;
+  finally
+    CloseHandle(AppHandle);
+  end;
+end;
 
 

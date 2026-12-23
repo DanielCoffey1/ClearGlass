@@ -662,16 +662,22 @@
                             x:Name="WindowsOptimizationButton"
                             Click="OnWindowsOptimizationClick"/>
 
-                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center"
-                                Orientation="Horizontal" Margin="0,0,0,12">
-                        <CheckBox x:Name="RestorePointCheckBox" IsChecked="True"
-                                  Content="Create a restore point" Foreground="{StaticResource TextPrimary}"
-                                  VerticalContentAlignment="Center" Margin="0,0,20,0"
-                                  ToolTip="Before optimization, bloatware removal or uninstalling apps. Resets when Clear Glass restarts."/>
-                        <CheckBox x:Name="DiskCleanupCheckBox" IsChecked="True"
-                                  Content="Run Disk Cleanup" Foreground="{StaticResource TextPrimary}"
-                                  VerticalContentAlignment="Center"
-                                  ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <CheckBox x:Name="RestorePointCheckBox" IsChecked="True"
+                                      Content="Create a restore point" Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" Margin="0,0,20,0"
+                                      ToolTip="Before optimization, bloatware removal or uninstalling apps. Resets when Clear Glass restarts."/>
+                            <CheckBox x:Name="DiskCleanupCheckBox" IsChecked="True"
+                                      Content="Run Disk Cleanup" Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center"
+                                      ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
+                        </StackPanel>
+                        <CheckBox x:Name="UninstallAfterRunCheckBox" IsChecked="False"
+                                  Content="Uninstall ClearGlass when finished" Foreground="{StaticResource TextPrimary}"
+                                  HorizontalAlignment="Center" VerticalContentAlignment="Center" Margin="0,8,0,0"
+                                  ToolTipService.ShowOnDisabled="True"
+                                  ToolTip="Only after Run Clear Glass finishes without warnings. Keeps your Windows changes, wallpaper and TranslucentTB."/>
                     </StackPanel>
 
                     <Button Content="Run Clear Glass"

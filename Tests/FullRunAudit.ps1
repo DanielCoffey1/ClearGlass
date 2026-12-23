@@ -32,6 +32,14 @@ foreach ($step in 'CreateRestorePoint(', 'OptimizeWindows(cleanup, deferSearchTo
 }
 if ($run -match 'Reinstall|ApplyAllTweaks|MessageBox|ShowDialog|ShowOptimizationWarning' -or $run -notmatch 'if \(restore\)') { throw 'Unexpected full run path' }
 
+$window = Read-Source 'MainWindow.xaml'
+if (!$window.Contains('x:Name="UninstallAfterRunCheckBox" IsChecked="False"') -or
+    $run.IndexOf('SelfUninstallService.ShouldUninstall(') -le $last -or
+    $run -notmatch 'if \(SelfUninstallService.ShouldUninstall\(uninstallAfterRun, completed, count, failures.Count\)\)\s*\{\s*try\s*\{\s*SelfUninstallService.Start\(\);' -or
+    [regex]::Matches($main, 'SelfUninstallService\.Start\(').Count -ne 1) {
+    throw 'Auto-uninstall must be opt-in and guarded after the last full-run step'
+}
+
 $service = Read-Source 'Services/BloatwareService.cs'
 $fullCleanup = [regex]::Match($service, '(?s)public async Task RemoveWindowsBloatwareForFullRun.*?\r?\n        }').Value
 foreach ($required in '-SkipRestorePoint', '-Unattended', '_sessionEssentialApps', 'Microsoft.XboxGamingOverlay', 'Microsoft.DesktopAppInstaller') {

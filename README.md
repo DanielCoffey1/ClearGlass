@@ -33,7 +33,9 @@ Clear Glass is a modern Windows optimization application designed to enhance sys
 
 ### Run Clear Glass
 
-Launch ClearGlass.exe as administrator. **Run Clear Glass** starts a 10-second countdown. Cancel during the countdown to leave the PC unchanged. The full run uses the two main-menu checkboxes and skips Clear Glass confirmation and completion dialogs. Standalone actions keep their own prompts.
+Launch ClearGlass.exe as administrator. **Run Clear Glass** starts a 10-second countdown. Cancel during the countdown to leave the PC unchanged. The full run uses the main-menu checkboxes and skips Clear Glass confirmation and completion dialogs. Standalone actions keep their own prompts.
+
+**Uninstall ClearGlass when finished** is off by default. It starts the bundled uninstaller only when every selected full-run step reports success. Cancellation, timeouts and reported failures leave ClearGlass installed. Uninstallation removes the application and its shortcuts while keeping Windows changes, restore points, the wallpaper and TranslucentTB. This option requires a copy installed using the updated ClearGlass Setup.
 
 The run optimizes Windows, removes OneDrive and AI components, performs app cleanup (including Office, McAfee, Norton and Edge), clears Start pins for all users, checks Xbox Game Bar and applies the theme. Keep Apps selections apply to general Store app cleanup. Game Bar stays installed if healthy. If missing, Clear Glass attempts a silent installation through WinGet and checks the current user's package registration.
 

@@ -53,6 +53,17 @@ namespace ClearGlass
         {
             InitializeComponent();
             _log = LoggingService.Instance;
+            try
+            {
+                UninstallAfterRunCheckBox.IsEnabled = SelfUninstallService.FindUninstaller() != null;
+            }
+            catch (Exception ex)
+            {
+                _log.LogError("Could not verify the ClearGlass uninstaller", ex);
+                UninstallAfterRunCheckBox.IsEnabled = false;
+            }
+            if (!UninstallAfterRunCheckBox.IsEnabled)
+                UninstallAfterRunCheckBox.ToolTip = "Available when running a copy installed by ClearGlass Setup with auto-uninstall support.";
             _themeService = new ThemeService();
             _optimizationService = new OptimizationService();
             _bloatwareService = new BloatwareService(_log);
@@ -494,6 +505,7 @@ namespace ClearGlass
 
             bool restore = RestorePointCheckBox.IsChecked == true;
             bool cleanup = DiskCleanupCheckBox.IsChecked == true;
+            bool uninstallAfterRun = UninstallAfterRunCheckBox.IsEnabled && UninstallAfterRunCheckBox.IsChecked == true;
             _running = true;
             HomePanel.IsEnabled = false;
             RunStatus.Text = "";
@@ -503,6 +515,8 @@ namespace ClearGlass
             RunProgress.Value = 0;
             RunDetails.Text = "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
                 OptimizationNotice(restore, cleanup).Trim();
+            if (uninstallAfterRun)
+                RunDetails.Text += "\nClearGlass will uninstall itself only after a successful run.";
 
             var failures = new List<string>();
             var timer = Stopwatch.StartNew();
@@ -559,6 +573,21 @@ namespace ClearGlass
                 await Step("TranslucentTB clear taskbar", TranslucentTBService.ApplyAsync);
 
                 _log.LogSummary("CLEAR GLASS COMPLETE", completed - failures.Count, failures.Count, timer.Elapsed);
+                if (SelfUninstallService.ShouldUninstall(uninstallAfterRun, completed, count, failures.Count))
+                {
+                    try
+                    {
+                        SelfUninstallService.Start();
+                        Application.Current.Shutdown();
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.LogError("Unable to start ClearGlass uninstall", ex);
+                        RunStatus.Text = "Run finished. ClearGlass could not start its uninstaller.";
+                        RunStatus.ToolTip = ex.Message;
+                    }
+                    return;
+                }
                 RunStatus.Text = failures.Count == 0
                     ? "Finished. Restart Windows to apply all changes."
                     : $"Finished with warnings. Check {failures[0]}" +
