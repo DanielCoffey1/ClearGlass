@@ -3,8 +3,8 @@
 
 [Setup]
 AppName=ClearGlass
-AppVersion=2.1.2
-VersionInfoVersion=2.1.2.0
+AppVersion=2.1.3
+VersionInfoVersion=2.1.3.0
 AppPublisher=Daniel Coffey
 AppPublisherURL=https://clearglass.app
 DefaultDirName={autopf}\ClearGlass

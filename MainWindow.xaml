@@ -435,15 +435,14 @@
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
             </Border.Effect>
             
-            <Grid Margin="20,20,20,35">
+            <Grid Margin="20,20,20,43">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Height="30" VerticalAlignment="Top" Margin="0,0,0,20">
+                <Grid Grid.Row="0" Height="30" VerticalAlignment="Top" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -477,8 +476,8 @@
                             Click="OnCloseButtonClick"/>
                 </Grid>
 
-                <StackPanel Grid.Row="1" Margin="40,0,40,0">
-                    <Grid Margin="0,0,0,20">
+                <UniformGrid Grid.Row="1" Columns="1" Margin="40,0,40,0">
+                    <Grid Margin="0" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140"/>
                             <ColumnDefinition Width="40"/>
@@ -506,7 +505,7 @@
                         <TextBlock Text="Center" Grid.Column="3" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <Grid Margin="0,0,0,20">
+                    <Grid Margin="0" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140"/>
                             <ColumnDefinition Width="40"/>
@@ -534,7 +533,7 @@
                         <TextBlock Text="Show" Grid.Column="3" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <Grid Margin="0,0,0,20">
+                    <Grid Margin="0" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140"/>
                             <ColumnDefinition Width="40"/>
@@ -562,7 +561,7 @@
                         <TextBlock Text="Icon" Grid.Column="3" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <Grid Margin="0,0,0,20">
+                    <Grid Margin="0" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140"/>
                             <ColumnDefinition Width="40"/>
@@ -590,7 +589,7 @@
                         <TextBlock Text="Show" Grid.Column="3" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <Grid Margin="0,0,0,20">
+                    <Grid Margin="0" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140"/>
                             <ColumnDefinition Width="40"/>
@@ -617,10 +616,10 @@
                                     Click="OnThemeToggle"/>
                         <TextBlock Text="Dark" Grid.Column="3" VerticalAlignment="Center"/>
                     </Grid>
-                </StackPanel>
+                </UniformGrid>
 
                 <!-- Action buttons section -->
-                <Grid Grid.Row="2" Margin="0,4,0,0">
+                <Grid Grid.Row="2" Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -696,7 +695,7 @@
                               Orientation="Horizontal" 
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"
-                              Margin="0,5,0,10">
+                              Margin="0,5,0,0">
                         <Button Content="Auto Login" 
                                 Style="{StaticResource TinyButton}"
                                 Width="75"
