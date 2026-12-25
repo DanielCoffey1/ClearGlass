@@ -516,9 +516,10 @@ namespace ClearGlass
             RunDetails.Text = "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
                 OptimizationNotice(restore, cleanup).Trim();
             if (uninstallAfterRun)
-                RunDetails.Text += "\nClearGlass will uninstall itself only after a successful run.";
+                RunDetails.Text += "\nClearGlass will uninstall after completion, including runs with minor warnings.";
 
             var failures = new List<string>();
+            bool optionalSettingsSkipped = false;
             var timer = Stopwatch.StartNew();
             int completed = 0;
             int count = restore ? 9 : 8;
@@ -560,8 +561,10 @@ namespace ClearGlass
 
                 await Step("Windows settings and OneDrive removal", async () =>
                 {
-                    if (!await _optimizationService.OptimizeWindows(cleanup, deferSearchToTheme: true))
+                    var outcome = await _optimizationService.OptimizeWindows(cleanup, deferSearchToTheme: true);
+                    if (outcome == OptimizationOutcome.Failure)
                         throw new InvalidOperationException(OptimizationService.PartialFailure);
+                    optionalSettingsSkipped = outcome == OptimizationOutcome.OptionalSettingsSkipped;
                 });
                 await Step("Windows AI removal", () => _optimizationService.RemoveWindowsAIOnlySilent());
                 await Step("App cleanup", () => _bloatwareService.RemoveWindowsBloatwareForFullRun());
@@ -588,12 +591,13 @@ namespace ClearGlass
                     }
                     return;
                 }
-                RunStatus.Text = failures.Count == 0
-                    ? "Finished. Restart Windows to apply all changes."
-                    : $"Finished with warnings. Check {failures[0]}" +
-                      (failures.Count > 1 ? $" and {failures.Count - 1} more." : ".");
-                RunStatus.ToolTip = failures.Count == 0 ? null :
-                    string.Join("\n", failures) + "\nLogs: " + Path.Combine(
+                RunStatus.Text = failures.Count > 0
+                    ? $"Failed steps: {failures.Count}. Check {failures[0]}."
+                    : optionalSettingsSkipped
+                        ? "Finished with optional settings skipped. Restart Windows to apply changes."
+                        : "Finished. Restart Windows to apply all changes.";
+                RunStatus.ToolTip = failures.Count == 0 && !optionalSettingsSkipped ? null :
+                    (failures.Count > 0 ? string.Join("\n", failures) : "See Optimization.log") + "\nLogs: " + Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClearGlass", "Logs");
             }
             catch (OperationCanceledException) when (_runCountdown?.IsCancellationRequested == true)
@@ -917,7 +921,7 @@ namespace ClearGlass
                 {
                     if (restore)
                         await _optimizationService.CreateRestorePoint();
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup);
+                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
                     if (!optimized)
                     {
                         ShowOptimizationWarning();
@@ -993,7 +997,7 @@ namespace ClearGlass
                         await _optimizationService.CreateRestorePoint();
 
                     // Run Windows settings optimization
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup);
+                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
                     
                     // Run Windows AI components removal
                     await _optimizationService.RemoveWindowsAIOnly();

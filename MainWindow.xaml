@@ -677,7 +677,7 @@
                                   Content="Uninstall ClearGlass when finished" Foreground="{StaticResource TextPrimary}"
                                   HorizontalAlignment="Center" VerticalContentAlignment="Center" Margin="0,8,0,0"
                                   ToolTipService.ShowOnDisabled="True"
-                                  ToolTip="Only after Run Clear Glass finishes without warnings. Keeps your Windows changes, wallpaper and TranslucentTB."/>
+                                  ToolTip="Minor warnings allow uninstall. Cancellation or a critical failure keeps ClearGlass installed. Your Windows changes, wallpaper and TranslucentTB stay in place."/>
                     </StackPanel>
 
                     <Button Content="Run Clear Glass"

@@ -6,21 +6,23 @@ using System.Windows;
 
 namespace ClearGlass.Services
 {
+    public enum OptimizationOutcome { Success, OptionalSettingsSkipped, Failure }
+
     public class OptimizationService
     {
         public const string PartialFailure = @"Some changes failed. See %LOCALAPPDATA%\ClearGlass\Logs\Optimization.log for details.";
 
-        public Task<bool> OptimizeWindows(bool runDiskCleanup, bool deferSearchToTheme = false) =>
+        public Task<OptimizationOutcome> OptimizeWindows(bool runDiskCleanup, bool deferSearchToTheme = false) =>
             RunOptimizationScript(runDiskCleanup ? "" : "-SkipDiskCleanup",
                 deferSearchToTheme ? "-DeferSearchToTheme" : "");
 
         public async Task RemoveOneDrive()
         {
-            if (!await RunOptimizationScript("-OneDriveOnly"))
+            if (await RunOptimizationScript("-OneDriveOnly") != OptimizationOutcome.Success)
                 throw new InvalidOperationException(PartialFailure);
         }
 
-        private static async Task<bool> RunOptimizationScript(params string[] options)
+        private static async Task<OptimizationOutcome> RunOptimizationScript(params string[] options)
         {
             string script = Path.Combine(AppContext.BaseDirectory, "Scripts", "OptimizeWindows.ps1");
             if (!File.Exists(script))
@@ -42,16 +44,21 @@ namespace ClearGlass.Services
             using var process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Could not start Windows optimization.");
             await FullRunScript.WaitAsync(process, "Windows optimization");
-            // The script reports individual failures after running all remaining actions.
-            if (process.ExitCode == 2)
-            {
+            var outcome = ClassifyExitCode(process.ExitCode);
+            if (outcome == OptimizationOutcome.Failure)
                 LoggingService.Instance.LogWarning(PartialFailure);
-                return false;
-            }
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"Windows optimization exited with code {process.ExitCode}.");
-            return true;
+            else if (outcome == OptimizationOutcome.OptionalSettingsSkipped)
+                LoggingService.Instance.LogWarning("Windows denied optional settings. See Optimization.log for details.");
+            return outcome;
         }
+
+        internal static OptimizationOutcome ClassifyExitCode(int code) => code switch
+        {
+            0 => OptimizationOutcome.Success,
+            2 => OptimizationOutcome.Failure,
+            3 => OptimizationOutcome.OptionalSettingsSkipped,
+            _ => throw new InvalidOperationException($"Windows optimization exited with code {code}.")
+        };
 
         public async Task RemoveWindowsAIOnly()
         {
@@ -175,4 +182,4 @@ namespace ClearGlass.Services
             }
         }
     }
-} 
+}

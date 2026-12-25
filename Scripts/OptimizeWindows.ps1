@@ -9,8 +9,9 @@ param(
 # ClearGlass owns confirmation and restore points. Preview enumerates the plan without running actions.
 $ErrorActionPreference = 'Stop'
 $failures = [System.Collections.Generic.List[string]]::new()
+$minorWarnings = [System.Collections.Generic.List[string]]::new()
 
-function Invoke-Change([string]$Label, [scriptblock]$Action) {
+function Invoke-Change([string]$Label, [scriptblock]$Action, [switch]$Optional) {
     if ($Preview) {
         return $Label
     }
@@ -19,12 +20,18 @@ function Invoke-Change([string]$Label, [scriptblock]$Action) {
         & $Action
     } catch {
         $message = "$Label - $($_.Exception.Message)"
-        $failures.Add($message)
+        if ($Optional -and ($_.Exception -is [UnauthorizedAccessException] -or
+                            $_.Exception -is [System.Security.SecurityException] -or
+                            $_.CategoryInfo.Category -eq 'PermissionDenied')) {
+            $minorWarnings.Add($message)
+        } else {
+            $failures.Add($message)
+        }
         Write-Warning $message
     }
 }
 
-function Set-Preferences([string]$Path, [hashtable]$Values) {
+function Set-Preferences([string]$Path, [hashtable]$Values, [switch]$Optional) {
     foreach ($name in $Values.Keys) {
         $value = $Values[$name]
         $type = if ($value -is [string]) { 'String' } else { 'DWord' }
@@ -33,7 +40,7 @@ function Set-Preferences([string]$Path, [hashtable]$Values) {
                 New-Item -Path $Path -Force | Out-Null
             }
             Set-ItemProperty -LiteralPath $Path -Name $name -Value $value -Type $type -Force
-        }
+        } -Optional:$Optional
     }
 }
 
@@ -112,7 +119,7 @@ function Optimize-Windows {
         'LaunchTo' = 1
         'AutoCheckSelect' = 0
         'TaskbarRightClickMenu' = 1
-    }
+    } -Optional
     Set-Preferences 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' @{
         'SubscribedContent-338393Enabled' = 0
         'SubscribedContent-353694Enabled' = 0
@@ -130,7 +137,7 @@ function Optimize-Windows {
         'RotatingLockScreenEnabled' = 0
         'SubscribedContent-338387Enabled' = 0
         'ShowSyncProviderNotifications' = 0
-    }
+    } -Optional
     Set-Preferences 'HKCU:\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy' @{
         'HasAccepted' = 0
     }
@@ -256,10 +263,10 @@ function Optimize-Windows {
     }
     Set-Preferences 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' @{
         'AllowNewsAndInterests' = 0
-    }
+    } -Optional
     Set-Preferences 'HKCU:\Control Panel\Desktop\WindowMetrics' @{
         'MinAnimate' = '0'
-    }
+    } -Optional
     Set-Preferences 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize' @{
         'StartupDelayInMSec' = 0
     }
@@ -272,7 +279,7 @@ function Optimize-Windows {
     }
     Set-Preferences 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' @{
         'TaskbarEndTask' = 1
-    }
+    } -Optional
     Set-Preferences 'HKCU:\Control Panel\Mouse' @{
         'MouseSpeed' = '0'
         'MouseThreshold1' = '0'
@@ -356,10 +363,18 @@ function Optimize-Windows {
 
 if (!$OneDriveOnly) { Optimize-Windows }
 
-if ($failures.Count) {
+if ($failures.Count -or $minorWarnings.Count) {
     $logs = Join-Path $env:LOCALAPPDATA 'ClearGlass\Logs'
     New-Item -ItemType Directory -Force -Path $logs | Out-Null
-    @("$(Get-Date -Format s) - Optimization failures") + $failures |
-        Add-Content -LiteralPath (Join-Path $logs 'Optimization.log')
-    exit 2
+    $logFile = Join-Path $logs 'Optimization.log'
+    if ($minorWarnings.Count) {
+        @("$(Get-Date -Format s) - Optional settings skipped") + $minorWarnings |
+            Add-Content -LiteralPath $logFile
+    }
+    if ($failures.Count) {
+        @("$(Get-Date -Format s) - Optimization failures") + $failures |
+            Add-Content -LiteralPath $logFile
+        exit 2
+    }
+    exit 3
 }
