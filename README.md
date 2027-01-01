@@ -1,8 +1,7 @@
 # Clear Glass
 
 [![Latest release](https://img.shields.io/github/v/release/DanielCoffey1/ClearGlass?color=126dcc)](https://github.com/DanielCoffey1/ClearGlass/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/DanielCoffey1/ClearGlass/latest/total?label=downloads)](https://github.com/DanielCoffey1/ClearGlass/releases/latest)
-[![License](https://img.shields.io/badge/license-non--commercial-34536f)](LICENSE)
+[![Total release asset downloads](https://img.shields.io/github/downloads/DanielCoffey1/ClearGlass/total?label=asset%20downloads&color=34536f)](https://github.com/DanielCoffey1/ClearGlass/releases)
 
 Customize the Windows desktop, choose which apps to keep, and run cleanup tools from one window. For the dark desktop and transparent taskbar alone, choose **Clear Glass Theme**. It skips system optimization and app removal.
 
@@ -90,9 +89,9 @@ After the countdown, the full run proceeds without separate ClearGlass confirmat
 <summary>See Uninstaller, Recommended Addons and Tweaks</summary>
 
 <p align="center">
-  <a href="Images/screenshots/uninstaller.png"><img src="Images/screenshots/uninstaller.png" width="31%" alt="Uninstaller showing sample package IDs, versions and selected apps"></a>
-  <a href="Images/screenshots/addons.png"><img src="Images/screenshots/addons.png" width="31%" alt="Recommended Addons with browser downloads and the Download Bundle button"></a>
-  <a href="Images/screenshots/tweaks.png"><img src="Images/screenshots/tweaks.png" width="31%" alt="Windows Tweaks with individual OneDrive and User Accounts actions"></a>
+  <a href="Images/screenshots/uninstaller.png"><img src="Images/screenshots/uninstaller.png" width="260" alt="Uninstaller showing sample package IDs, versions and selected apps"></a>
+  <a href="Images/screenshots/addons.png"><img src="Images/screenshots/addons.png" width="260" alt="Recommended Addons with browser downloads and the Download Bundle button"></a>
+  <a href="Images/screenshots/tweaks.png"><img src="Images/screenshots/tweaks.png" width="260" alt="Windows Tweaks with individual OneDrive and User Accounts actions"></a>
 </p>
 
 </details>
@@ -127,3 +126,5 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Scripts\Optimize
 [Report an issue](https://github.com/DanielCoffey1/ClearGlass/issues) · [Contribute](CONTRIBUTING.md) · [Support development on Ko-fi](https://ko-fi.com/daniel1017)
 
 ClearGlass is distributed under the [Custom Non-Commercial License](LICENSE).
+
+[![License](https://img.shields.io/badge/license-non--commercial-34536f)](LICENSE)
