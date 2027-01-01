@@ -11,25 +11,56 @@ namespace ClearGlass.Services
 {
     public class WingetService
     {
+        private static Process CreateProcess(string arguments, Encoding? encoding = null) => new()
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = "winget",
+                Arguments = arguments,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = encoding
+            }
+        };
+
+        private static Task WaitForExitIgnoringOutput(Process process) =>
+            Task.WhenAll(process.StandardOutput.BaseStream.CopyToAsync(System.IO.Stream.Null),
+                process.StandardError.BaseStream.CopyToAsync(System.IO.Stream.Null), process.WaitForExitAsync());
+
+        private static async Task<string> RunWithOutput(Process process)
+        {
+            var output = new StringBuilder();
+            void Capture(object sender, DataReceivedEventArgs e)
+            {
+                if (e.Data == null) return;
+                lock (output)
+                {
+                    output.Append(e.Data).Append('\n');
+                    Console.WriteLine(e.Data);
+                }
+            }
+
+            process.OutputDataReceived += Capture;
+            process.ErrorDataReceived += Capture;
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            await process.WaitForExitAsync();
+            return output.ToString();
+        }
+
         public async Task<bool> IsWingetInstalled()
         {
             try
             {
-                var process = new Process
-                {
-                    StartInfo = new ProcessStartInfo
-                    {
-                        FileName = "winget",
-                        Arguments = "--version",
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true
-                    }
-                };
+                using var process = CreateProcess("--version");
 
                 process.Start();
+                var errors = process.StandardError.BaseStream.CopyToAsync(System.IO.Stream.Null);
                 string version = await process.StandardOutput.ReadToEndAsync();
+                await errors;
                 await process.WaitForExitAsync();
                 
                 if (process.ExitCode == 0)
@@ -64,21 +95,10 @@ namespace ClearGlass.Services
         public async Task<bool> IsAppInstalled(string packageId, string? source = null)
         {
             var sourceArg = string.IsNullOrEmpty(source) ? "" : $"--source {source}";
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"list --id {packageId} --exact {sourceArg} --accept-source-agreements",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = CreateProcess($"list --id {packageId} --exact {sourceArg} --accept-source-agreements");
 
             process.Start();
-            await process.WaitForExitAsync();
+            await WaitForExitIgnoringOutput(process);
             return process.ExitCode == 0;
         }
 
@@ -87,41 +107,9 @@ namespace ClearGlass.Services
             Console.WriteLine($"Checking for {appName} updates...");
 
             var sourceArg = string.IsNullOrEmpty(source) ? "" : $"--source {source}";
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"upgrade --id {packageId} --exact {sourceArg} --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = CreateProcess($"upgrade --id {packageId} --exact {sourceArg} --accept-source-agreements --accept-package-agreements");
 
-            var output = "";
-            process.OutputDataReceived += (sender, e) => 
-            { 
-                if (e.Data != null)
-                {
-                    output += e.Data + "\n";
-                    Console.WriteLine(e.Data);
-                }
-            };
-            process.ErrorDataReceived += (sender, e) => 
-            { 
-                if (e.Data != null)
-                {
-                    output += e.Data + "\n";
-                    Console.WriteLine(e.Data);
-                }
-            };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            await process.WaitForExitAsync();
+            var output = await RunWithOutput(process);
 
             // Exit code -1978335189 means no updates available
             if (process.ExitCode != 0 && process.ExitCode != -1978335189)
@@ -148,41 +136,9 @@ namespace ClearGlass.Services
 
             Console.WriteLine($"Installing {appName}...");
             var sourceArg = string.IsNullOrEmpty(source) ? "" : $"--source {source}";
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"install --id {packageId} --exact {sourceArg} --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = CreateProcess($"install --id {packageId} --exact {sourceArg} --accept-source-agreements --accept-package-agreements");
 
-            var output = "";
-            process.OutputDataReceived += (sender, e) => 
-            { 
-                if (e.Data != null)
-                {
-                    output += e.Data + "\n";
-                    Console.WriteLine(e.Data);
-                }
-            };
-            process.ErrorDataReceived += (sender, e) => 
-            { 
-                if (e.Data != null)
-                {
-                    output += e.Data + "\n";
-                    Console.WriteLine(e.Data);
-                }
-            };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            await process.WaitForExitAsync();
+            var output = await RunWithOutput(process);
 
             if (process.ExitCode != 0)
             {
@@ -192,146 +148,42 @@ namespace ClearGlass.Services
             Console.WriteLine($"{appName} has been successfully installed!");
         }
 
-        public async Task<List<InstalledApp>> GetInstalledApps()
+        public async Task<List<InstalledApp>> GetInstalledApps() =>
+            (await ListApps("list --accept-source-agreements")).OrderBy(app => app.Name).ToList();
+
+        private async Task<InstalledApp?> GetAppInfo(string packageId) =>
+            (await ListApps($"list --id {packageId} --exact --accept-source-agreements")).FirstOrDefault();
+
+        private async Task<IEnumerable<InstalledApp>> ListApps(string arguments)
         {
-            var installedApps = new List<InstalledApp>();
+            if (!await IsWingetInstalled()) return Array.Empty<InstalledApp>();
 
-            // Only get apps from winget
-            if (await IsWingetInstalled())
-            {
-                var process = new Process
-                {
-                    StartInfo = new ProcessStartInfo
-                    {
-                        FileName = "winget",
-                        Arguments = "list --accept-source-agreements",
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true,
-                        StandardOutputEncoding = Encoding.UTF8
-                    }
-                };
-
-                var output = new StringBuilder();
-                process.OutputDataReceived += (sender, e) =>
-                {
-                    if (e.Data != null)
-                    {
-                        output.AppendLine(e.Data);
-                    }
-                };
-
-                process.Start();
-                process.BeginOutputReadLine();
-                await process.WaitForExitAsync();
-
-                if (process.ExitCode == 0)
-                {
-                    // Parse the output
-                    var lines = output.ToString().Split('\n');
-                    bool headerPassed = false;
-                    foreach (var line in lines)
-                    {
-                        if (!headerPassed)
-                        {
-                            if (line.Contains("Name") && line.Contains("Id") && line.Contains("Version"))
-                            {
-                                headerPassed = true;
-                            }
-                            continue;
-                        }
-
-                        // Skip separator line and empty lines
-                        if (string.IsNullOrWhiteSpace(line) || line.StartsWith("--"))
-                        {
-                            continue;
-                        }
-
-                        // Split the line by multiple spaces
-                        var parts = Regex.Split(line.Trim(), @"\s{2,}");
-                        if (parts.Length >= 3)
-                        {
-                            installedApps.Add(new InstalledApp(
-                                name: parts[0].Trim(),
-                                id: parts[1].Trim(),
-                                version: parts[2].Trim()
-                            ));
-                        }
-                    }
-                }
-            }
-
-            return installedApps.OrderBy(a => a.Name).ToList();
+            using var process = CreateProcess(arguments, Encoding.UTF8);
+            process.Start();
+            var errors = process.StandardError.ReadToEndAsync();
+            string output = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            await errors;
+            return process.ExitCode == 0 ? ParseApps(output) : Array.Empty<InstalledApp>();
         }
 
-        public async Task<InstalledApp?> GetAppInfo(string packageId)
+        private static IEnumerable<InstalledApp> ParseApps(string output)
         {
-            if (!await IsWingetInstalled())
+            using var reader = new System.IO.StringReader(output);
+            bool headerPassed = false;
+            while (reader.ReadLine() is string line)
             {
-                return null;
+                if (!headerPassed)
+                {
+                    headerPassed = line.Contains("Name") && line.Contains("Id") && line.Contains("Version");
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("--")) continue;
+                var parts = Regex.Split(line.Trim(), @"\s{2,}");
+                if (parts.Length >= 3)
+                    yield return new InstalledApp(parts[0].Trim(), parts[1].Trim(), parts[2].Trim());
             }
-
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"list --id {packageId} --exact --accept-source-agreements",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true,
-                    StandardOutputEncoding = Encoding.UTF8
-                }
-            };
-
-            var output = new StringBuilder();
-            process.OutputDataReceived += (sender, e) =>
-            {
-                if (e.Data != null)
-                {
-                    output.AppendLine(e.Data);
-                }
-            };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            await process.WaitForExitAsync();
-
-            if (process.ExitCode == 0)
-            {
-                var lines = output.ToString().Split('\n');
-                bool headerPassed = false;
-                foreach (var line in lines)
-                {
-                    if (!headerPassed)
-                    {
-                        if (line.Contains("Name") && line.Contains("Id") && line.Contains("Version"))
-                        {
-                            headerPassed = true;
-                        }
-                        continue;
-                    }
-
-                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("--"))
-                    {
-                        continue;
-                    }
-
-                    var parts = Regex.Split(line.Trim(), @"\s{2,}");
-                    if (parts.Length >= 3)
-                    {
-                        return new InstalledApp(
-                            name: parts[0].Trim(),
-                            id: parts[1].Trim(),
-                            version: parts[2].Trim()
-                        );
-                    }
-                }
-            }
-
-            return null;
         }
 
         public async Task UninstallApp(string packageId)
@@ -344,23 +196,12 @@ namespace ClearGlass.Services
             var appInfo = await GetAppInfo(packageId);
             string appName = appInfo?.Name ?? packageId;
 
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"uninstall --id {packageId} --silent --accept-source-agreements",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = CreateProcess($"uninstall --id {packageId} --silent --accept-source-agreements");
 
             try
             {
                 process.Start();
-                await process.WaitForExitAsync();
+                await WaitForExitIgnoringOutput(process);
 
                 if (process.ExitCode != 0)
                 {
@@ -376,10 +217,6 @@ namespace ClearGlass.Services
             {
                 throw new Exception($"Error uninstalling app: {ex.Message}", ex);
             }
-            finally
-            {
-                process.Dispose();
-            }
         }
     }
-} 
+}
