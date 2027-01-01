@@ -340,7 +340,7 @@
                         <UniformGrid Columns="2" Margin="-4,0,-4,12">
                             <Button x:Name="ClearGlassThemeButton" Content="Clear Glass Theme" Margin="4,0"
                                     Click="OnClearGlassThemeClick" Padding="4,6"
-                                    ToolTip="Apply the theme and set up TranslucentTB for a clear taskbar. Installs TranslucentTB if missing."/>
+                                    ToolTip="Apply the theme with automatic accent color and a small Start menu where supported. Set up TranslucentTB for a clear taskbar, installing it if needed."/>
                             <Button x:Name="WindowsOptimizationButton" Content="Windows Optimization"
                                     Click="OnWindowsOptimizationClick" Margin="4,0"/>
                         </UniformGrid>
