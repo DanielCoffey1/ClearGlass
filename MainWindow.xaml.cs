@@ -8,7 +8,6 @@ using System;
 using System.Windows.Threading;
 using System.Net.Http;
 using System.IO;
-using System.Security.Cryptography;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Diagnostics;
@@ -18,7 +17,6 @@ using ClearGlass.Models;
 using System.Windows.Controls;
 using System.Reflection;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace ClearGlass
 {

@@ -1,14 +1,9 @@
-using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Security.Principal;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.IO;
-using System.ComponentModel;
-using System.Windows;
 using ClearGlass.Services.Exceptions;
 using ClearGlass.Services.Features;
 using ClearGlass.Services.Models;

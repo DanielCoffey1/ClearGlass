@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using ILogger = Microsoft.Extensions.Logging.ILogger;

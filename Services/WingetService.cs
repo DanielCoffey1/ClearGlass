@@ -5,8 +5,6 @@ using System.Text.RegularExpressions;
 using System.Collections.Generic;
 using ClearGlass.Models;
 using System.Text;
-using System.IO;
-using Microsoft.Win32;
 using System.Linq;
 
 namespace ClearGlass.Services
