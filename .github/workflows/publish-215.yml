@@ -33,7 +33,9 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/O$out" ClearGlassInstaller.iss
           if ($LASTEXITCODE) { throw 'Installer build failed' }
           Set-Location $out
-          if ((Get-Item .\ClearGlassSetup.exe).VersionInfo.FileVersion -ne '2.1.5.0') { throw 'Incorrect installer version' }
+          $ver = (Get-Item .\ClearGlassSetup.exe).VersionInfo
+          $numeric = ($ver.FileMajorPart,$ver.FileMinorPart,$ver.FileBuildPart,$ver.FilePrivatePart) -join '.'
+          if ($numeric -ne '2.1.5.0') { throw "Incorrect installer version $numeric" }
           $dest = "$env:RUNNER_TEMP\TestInstall"
           $install = Start-Process .\ClearGlassSetup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /DIR=`"$dest`"" -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw 'Installer test failed' }
