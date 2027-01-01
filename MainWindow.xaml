@@ -161,23 +161,22 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontSize" Value="15"/>
         </Style>
-        <Style TargetType="GroupBox">
+        <Style TargetType="local:ActionCard">
             <Style.Resources>
-                <Style TargetType="TextBlock" BasedOn="{StaticResource Body}">
-                    <Setter Property="Margin" Value="0,4,0,12"/>
-                </Style>
                 <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
                     <Setter Property="Foreground" Value="{StaticResource AccentBlue}"/>
                     <Setter Property="HorizontalAlignment" Value="Left"/>
                     <Setter Property="MinHeight" Value="32"/>
                 </Style>
             </Style.Resources>
+            <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="GroupBox">
+                    <ControlTemplate TargetType="local:ActionCard">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource ItemTitle}"/>
+                                <TextBlock Text="{TemplateBinding Description}" Style="{StaticResource Body}" Margin="0,4,0,12"/>
                                 <ContentPresenter/>
                             </StackPanel>
                         </Border>
@@ -387,24 +386,18 @@
                         Content="Download Bundle" Click="OnDownloadBundleClick"/>
                 <ScrollViewer Style="{StaticResource PanelScroll}">
                     <StackPanel>
-                        <GroupBox Header="LibreWolf">
-                            <StackPanel>
-                                <TextBlock Text="LibreWolf is a privacy-focused web browser built from the Firefox source code. It aims to provide a more secure and private browsing experience by removing telemetry (data collection) and other non-essential features that could compromise user privacy."/>
-                                <Button Content="Download" Click="OnLibreWolfDownloadClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Brave Browser">
-                            <StackPanel>
-                                <TextBlock Text="Brave is a privacy-focused web browser that blocks trackers and malicious ads by default. It features built-in privacy protection, a crypto wallet, and rewards system. The browser is designed to be fast, secure, and protect user privacy while maintaining compatibility with Chrome extensions."/>
-                                <Button Content="Download" Click="OnBraveDownloadClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Revo Uninstaller Pro">
-                            <StackPanel>
-                                <TextBlock Text="Revo Uninstaller Pro is a powerful software tool designed to help users completely uninstall applications from Windows systems. Features advanced scanning modes, forced uninstall, real-time monitoring, and batch uninstallation. Ideal for: Users who frequently install and remove software, or who need to cleanly get rid of problematic programs."/>
-                                <Button Content="Download" Click="OnRevoDownloadClick"/>
-                            </StackPanel>
-                        </GroupBox>
+                        <local:ActionCard Header="LibreWolf"
+                                          Description="LibreWolf is a privacy-focused web browser built from the Firefox source code. It aims to provide a more secure and private browsing experience by removing telemetry (data collection) and other non-essential features that could compromise user privacy.">
+                            <Button Content="Download" Click="OnLibreWolfDownloadClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Brave Browser"
+                                          Description="Brave is a privacy-focused web browser that blocks trackers and malicious ads by default. It features built-in privacy protection, a crypto wallet, and rewards system. The browser is designed to be fast, secure, and protect user privacy while maintaining compatibility with Chrome extensions.">
+                            <Button Content="Download" Click="OnBraveDownloadClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Revo Uninstaller Pro"
+                                          Description="Revo Uninstaller Pro is a powerful software tool designed to help users completely uninstall applications from Windows systems. Features advanced scanning modes, forced uninstall, real-time monitoring, and batch uninstallation. Ideal for: Users who frequently install and remove software, or who need to cleanly get rid of problematic programs.">
+                            <Button Content="Download" Click="OnRevoDownloadClick"/>
+                        </local:ActionCard>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -421,30 +414,22 @@
                     <StackPanel>
                         <ContentControl Content="{Binding ElementName=NeverNotifyCheckBox}" Focusable="False"
                                         ContentTemplate="{StaticResource UacNotice}"/>
-                        <GroupBox Header="Windows Settings Optimization">
-                            <StackPanel>
-                                <TextBlock Text="Remove OneDrive, restrict telemetry and app permissions, and adjust Explorer, input, power and Windows Update settings."/>
-                                <Button Content="Optimize Settings" Click="OnTweakSettingsClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Remove Windows Bloatware">
-                            <StackPanel>
-                                <TextBlock Text="This will remove unnecessary Windows apps while keeping essential system components and useful applications."/>
-                                <Button Content="Remove Bloatware" Click="OnRemoveBloatwareClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Remove Windows AI Components">
-                            <StackPanel>
-                                <TextBlock Text="This will remove Windows AI components including Copilot, Recall, and related features. This includes killing AI processes, disabling registry keys, removing AppX packages, and cleaning up files and scheduled tasks."/>
-                                <Button Content="Remove AI Components" Click="OnRemoveWindowsAIClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Full System Optimization">
-                            <StackPanel>
-                                <TextBlock Text="Optimize Windows settings, remove OneDrive, and remove Windows AI components and bloatware."/>
-                                <Button Content="Run Optimization" Click="OnRunOptimizationClick"/>
-                            </StackPanel>
-                        </GroupBox>
+                        <local:ActionCard Header="Windows Settings Optimization"
+                                          Description="Remove OneDrive, restrict telemetry and app permissions, and adjust Explorer, input, power and Windows Update settings.">
+                            <Button Content="Optimize Settings" Click="OnTweakSettingsClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Remove Windows Bloatware"
+                                          Description="This will remove unnecessary Windows apps while keeping essential system components and useful applications.">
+                            <Button Content="Remove Bloatware" Click="OnRemoveBloatwareClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Remove Windows AI Components"
+                                          Description="This will remove Windows AI components including Copilot, Recall, and related features. This includes killing AI processes, disabling registry keys, removing AppX packages, and cleaning up files and scheduled tasks.">
+                            <Button Content="Remove AI Components" Click="OnRemoveWindowsAIClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Full System Optimization"
+                                          Description="Optimize Windows settings, remove OneDrive, and remove Windows AI components and bloatware.">
+                            <Button Content="Run Optimization" Click="OnRunOptimizationClick"/>
+                        </local:ActionCard>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -478,78 +463,54 @@
                     <StackPanel>
                         <ContentControl Content="{Binding ElementName=NeverNotifyCheckBox}" Focusable="False"
                                         ContentTemplate="{StaticResource UacNotice}"/>
-                        <GroupBox Header="Remove OneDrive">
-                            <StackPanel>
-                                <TextBlock Text="Uninstall OneDrive and disable sync. Finish syncing and download any online-only files you need before continuing."/>
-                                <Button Content="Remove OneDrive" Click="OnRemoveOneDriveClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Sign Out of Microsoft Account">
-                            <StackPanel>
-                                <TextBlock Text="Open the User Accounts section in Control Panel to manage your Microsoft account settings. To sign out, click 'Make changes to my account in PC settings' and then select 'Sign out'."/>
-                                <Button Content="Open User Accounts" Click="OnOpenUserAccountsClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Windows Settings">
-                            <StackPanel>
-                                <TextBlock Text="Open the modern Windows Settings app to configure your system preferences and options."/>
-                                <Button Content="Open Settings" Click="OnOpenSettingsClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Control Panel">
-                            <StackPanel>
-                                <TextBlock Text="Open the classic Windows Control Panel for advanced system configuration options."/>
-                                <Button Content="Open Control Panel" Click="OnOpenControlPanelClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Disable Search Suggestions">
-                            <StackPanel>
-                                <TextBlock Text="This will disable web search suggestions and Bing integration in the Windows search box, improving privacy and reducing unnecessary network traffic."/>
-                                <Button Content="Disable Suggestions" Click="OnDisableSearchSuggestionsClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Windows Image Backup">
-                            <StackPanel>
-                                <TextBlock Text="Create a system image backup of your Windows installation. This creates a complete backup of your system drive that can be used to restore your PC."/>
-                                <Button Content="Open Backup" Click="OnOpenBackupClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Registry Editor">
-                            <StackPanel>
-                                <TextBlock Text="Open the Windows Registry Editor to view and modify system settings. Be cautious when making changes as they can affect system stability."/>
-                                <Button Content="Open Registry Editor" Click="OnOpenRegistryEditorClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Disable Privacy Permissions">
-                            <StackPanel>
-                                <TextBlock Text="Disable personalized ads, local content based on language, app launch tracking, and suggested content in the settings app to enhance your privacy."/>
-                                <Button Content="Disable Permissions" Click="OnDisablePrivacyPermissionsClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Enable End Task in Taskbar">
-                            <StackPanel>
-                                <TextBlock Text="Enable the ability to end tasks directly from the taskbar by right-clicking. This adds an 'End Task' option to the context menu when right-clicking taskbar items."/>
-                                <Button Content="Enable End Task" Click="OnEnableEndTaskClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Set This PC as Default">
-                            <StackPanel>
-                                <TextBlock Text="Set 'This PC' as the default view in File Explorer by removing Home and Gallery views. This provides a cleaner, more traditional file management experience."/>
-                                <Button Content="Set This PC Default" Click="OnSetThisPCDefaultClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Restore Classic Context Menu">
-                            <StackPanel>
-                                <TextBlock Text="Restore the classic (full) right-click context menu from Windows 10, removing the extra 'Show more options' step. This provides immediate access to all context menu items."/>
-                                <Button Content="Restore Classic Menu" Click="OnRestoreClassicMenuClick"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Reinstall Xbox Game Bar">
-                            <StackPanel>
-                                <TextBlock Text="Reinstall Xbox Game Bar if it was removed during debloating. Game Bar is required for controller support in some games and provides screen recording, screenshots, and performance monitoring features."/>
-                                <Button Content="Reinstall Game Bar" Click="OnReinstallGameBarClick"/>
-                            </StackPanel>
-                        </GroupBox>
+                        <local:ActionCard Header="Remove OneDrive"
+                                          Description="Uninstall OneDrive and disable sync. Finish syncing and download any online-only files you need before continuing.">
+                            <Button Content="Remove OneDrive" Click="OnRemoveOneDriveClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Sign Out of Microsoft Account"
+                                          Description="Open the User Accounts section in Control Panel to manage your Microsoft account settings. To sign out, click 'Make changes to my account in PC settings' and then select 'Sign out'.">
+                            <Button Content="Open User Accounts" Click="OnOpenUserAccountsClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Windows Settings"
+                                          Description="Open the modern Windows Settings app to configure your system preferences and options.">
+                            <Button Content="Open Settings" Click="OnOpenSettingsClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Control Panel"
+                                          Description="Open the classic Windows Control Panel for advanced system configuration options.">
+                            <Button Content="Open Control Panel" Click="OnOpenControlPanelClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Disable Search Suggestions"
+                                          Description="This will disable web search suggestions and Bing integration in the Windows search box, improving privacy and reducing unnecessary network traffic.">
+                            <Button Content="Disable Suggestions" Click="OnDisableSearchSuggestionsClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Windows Image Backup"
+                                          Description="Create a system image backup of your Windows installation. This creates a complete backup of your system drive that can be used to restore your PC.">
+                            <Button Content="Open Backup" Click="OnOpenBackupClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Registry Editor"
+                                          Description="Open the Windows Registry Editor to view and modify system settings. Be cautious when making changes as they can affect system stability.">
+                            <Button Content="Open Registry Editor" Click="OnOpenRegistryEditorClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Disable Privacy Permissions"
+                                          Description="Disable personalized ads, local content based on language, app launch tracking, and suggested content in the settings app to enhance your privacy.">
+                            <Button Content="Disable Permissions" Click="OnDisablePrivacyPermissionsClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Enable End Task in Taskbar"
+                                          Description="Enable the ability to end tasks directly from the taskbar by right-clicking. This adds an 'End Task' option to the context menu when right-clicking taskbar items.">
+                            <Button Content="Enable End Task" Click="OnEnableEndTaskClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Set This PC as Default"
+                                          Description="Set 'This PC' as the default view in File Explorer by removing Home and Gallery views. This provides a cleaner, more traditional file management experience.">
+                            <Button Content="Set This PC Default" Click="OnSetThisPCDefaultClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Restore Classic Context Menu"
+                                          Description="Restore the classic (full) right-click context menu from Windows 10, removing the extra 'Show more options' step. This provides immediate access to all context menu items.">
+                            <Button Content="Restore Classic Menu" Click="OnRestoreClassicMenuClick"/>
+                        </local:ActionCard>
+                        <local:ActionCard Header="Reinstall Xbox Game Bar"
+                                          Description="Reinstall Xbox Game Bar if it was removed during debloating. Game Bar is required for controller support in some games and provides screen recording, screenshots, and performance monitoring features.">
+                            <Button Content="Reinstall Game Bar" Click="OnReinstallGameBarClick"/>
+                        </local:ActionCard>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
