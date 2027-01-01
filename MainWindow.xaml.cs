@@ -1659,57 +1659,12 @@ namespace ClearGlass
 
                 if (result == MessageBoxResult.Yes)
                 {
-                    // Try using winget first
-                    if (await _wingetService.IsWingetInstalled())
-                    {
-                        try
-                        {
-                            // Show progress overlay
-                            ShowInstallProgress("Installing Xbox Game Bar", "Checking installation status...");
-
-                            await Task.Delay(500); // Brief delay so user sees the overlay
-
-                            UpdateInstallProgress("Downloading and installing...\nThis may take a minute.");
-
-                            await _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
-
-                            HideInstallProgress();
-
-                            CustomMessageBox.Show(
-                                "Xbox Game Bar has been successfully installed!\n\n" +
-                                "Press Win+G to open Game Bar.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                            return;
-                        }
-                        catch (Exception ex)
-                        {
-                            HideInstallProgress();
-                            Debug.WriteLine($"Winget install failed: {ex.Message}");
-                            // Fall through to Microsoft Store method
-                        }
-                    }
-
-                    // Fallback: Open Microsoft Store page
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
-                        UseShellExecute = true
-                    });
-
-                    CustomMessageBox.Show(
-                        "The Microsoft Store has been opened.\n\n" +
-                        "Click 'Get' or 'Install' to complete the installation.\n\n" +
-                        "After installation, press Win+G to open Game Bar.",
-                        "Microsoft Store Opened",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
+                    await InstallGameBar(afterCleanup: false);
                 }
             }
             catch (Exception ex)
             {
-                HideInstallProgress();
+                InstallProgressOverlay.Visibility = Visibility.Collapsed;
                 CustomMessageBox.Show(
                     $"Error reinstalling Xbox Game Bar: {ex.Message}\n\n" +
                     "You can manually install it from the Microsoft Store by searching for 'Xbox Game Bar'.",
@@ -1717,23 +1672,6 @@ namespace ClearGlass
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
-        }
-
-        private void ShowInstallProgress(string title, string status)
-        {
-            InstallProgressTitle.Text = title;
-            InstallProgressStatus.Text = status;
-            InstallProgressOverlay.Visibility = Visibility.Visible;
-        }
-
-        private void UpdateInstallProgress(string status)
-        {
-            InstallProgressStatus.Text = status;
-        }
-
-        private void HideInstallProgress()
-        {
-            InstallProgressOverlay.Visibility = Visibility.Collapsed;
         }
 
         private async Task PromptForGameBarReinstall()
@@ -1751,63 +1689,64 @@ namespace ClearGlass
                 MessageBoxImage.Question);
 
             if (result == MessageBoxResult.Yes)
+                await InstallGameBar(afterCleanup: true);
+        }
+
+        private async Task InstallGameBar(bool afterCleanup)
+        {
+            const string downloading = "Downloading and installing...\nThis may take a minute.";
+            if (await _wingetService.IsWingetInstalled())
             {
-                // Try using winget with a timeout
-                if (await _wingetService.IsWingetInstalled())
+                try
                 {
-                    try
+                    InstallProgressTitle.Text = "Installing Xbox Game Bar";
+                    InstallProgressStatus.Text = afterCleanup ? downloading : "Checking installation status...";
+                    InstallProgressOverlay.Visibility = Visibility.Visible;
+                    if (!afterCleanup)
                     {
-                        ShowInstallProgress("Installing Xbox Game Bar", "Downloading and installing...\nThis may take a minute.");
-
-                        // Use a timeout to prevent hanging (3 minutes max)
-                        var installTask = _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
-                        var timeoutTask = Task.Delay(TimeSpan.FromMinutes(3));
-
-                        var completedTask = await Task.WhenAny(installTask, timeoutTask);
-
-                        if (completedTask == installTask)
-                        {
-                            await installTask; // Propagate any exceptions
-                            HideInstallProgress();
-
-                            CustomMessageBox.Show(
-                                "Xbox Game Bar has been successfully installed!\n\n" +
-                                "Press Win+G to open Game Bar.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                            return;
-                        }
-                        else
-                        {
-                            HideInstallProgress();
-                            Debug.WriteLine("Winget install timed out after 3 minutes");
-                            // Fall through to Microsoft Store method
-                        }
+                        await Task.Delay(500);
+                        InstallProgressStatus.Text = downloading;
                     }
-                    catch (Exception ex)
+
+                    var install = _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
+                    if (afterCleanup && await Task.WhenAny(install, Task.Delay(TimeSpan.FromMinutes(3))) != install)
                     {
-                        HideInstallProgress();
-                        Debug.WriteLine($"Winget install failed: {ex.Message}");
-                        // Fall through to Microsoft Store method
+                        Debug.WriteLine("Winget install timed out after 3 minutes");
+                    }
+                    else
+                    {
+                        await install;
+                        InstallProgressOverlay.Visibility = Visibility.Collapsed;
+                        CustomMessageBox.Show(
+                            "Xbox Game Bar has been successfully installed!\n\nPress Win+G to open Game Bar.",
+                            "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
                     }
                 }
-
-                // Fallback: Open Microsoft Store page
-                Process.Start(new ProcessStartInfo
+                catch (Exception ex)
                 {
-                    FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
-                    UseShellExecute = true
-                });
-
-                CustomMessageBox.Show(
-                    "The Microsoft Store has been opened.\n\n" +
-                    "Click 'Get' or 'Install' to complete the installation.\n\n" +
-                    "After installation, press Win+G to open Game Bar.",
-                    "Microsoft Store Opened",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    Debug.WriteLine($"Winget install failed: {ex.Message}");
+                }
+                finally
+                {
+                    InstallProgressOverlay.Visibility = Visibility.Collapsed;
+                }
             }
+
+            // Fallback: Open Microsoft Store page
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
+                UseShellExecute = true
+            });
+
+            CustomMessageBox.Show(
+                "The Microsoft Store has been opened.\n\n" +
+                "Click 'Get' or 'Install' to complete the installation.\n\n" +
+                "After installation, press Win+G to open Game Bar.",
+                "Microsoft Store Opened",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
 
         private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e) =>
