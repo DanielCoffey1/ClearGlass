@@ -15,6 +15,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using ClearGlass.Models;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Reflection;
 using System.Linq;
 
@@ -164,75 +165,36 @@ namespace ClearGlass
             ThemeToggle.IsChecked = _themeService.IsDarkMode;
         }
 
-        private async void OnTaskbarAlignmentToggle(object sender, RoutedEventArgs e)
-        {
-            TaskbarAlignmentToggle.IsEnabled = false;
-            try
-            {
-                bool centered = TaskbarAlignmentToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isTaskbarCentered: centered);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Taskbar alignment toggle error: {ex.Message}");
-            }
-            finally
-            {
-                TaskbarAlignmentToggle.IsEnabled = true;
-            }
-        }
+        private async void OnTaskbarAlignmentToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(TaskbarAlignmentToggle, "Taskbar alignment",
+                value => _themeService.ApplyTaskbarSettingAsync(isTaskbarCentered: value));
 
-        private async void OnTaskViewToggle(object sender, RoutedEventArgs e)
-        {
-            TaskViewToggle.IsEnabled = false;
-            try
-            {
-                bool enabled = TaskViewToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isTaskViewEnabled: enabled);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Task view toggle error: {ex.Message}");
-            }
-            finally
-            {
-                TaskViewToggle.IsEnabled = true;
-            }
-        }
+        private async void OnTaskViewToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(TaskViewToggle, "Task view",
+                value => _themeService.ApplyTaskbarSettingAsync(isTaskViewEnabled: value));
 
-        private async void OnSearchToggle(object sender, RoutedEventArgs e)
-        {
-            SearchToggle.IsEnabled = false;
-            try
-            {
-                bool visible = SearchToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isSearchVisible: visible);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Search toggle error: {ex.Message}");
-            }
-            finally
-            {
-                SearchToggle.IsEnabled = true;
-            }
-        }
+        private async void OnSearchToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(SearchToggle, "Search",
+                value => _themeService.ApplyTaskbarSettingAsync(isSearchVisible: value));
 
-        private async void OnDesktopIconsToggle(object sender, RoutedEventArgs e)
+        private async void OnDesktopIconsToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(DesktopIconsToggle, "Desktop icons",
+                value => _themeService.ApplyDesktopIconsAsync(value));
+
+        private static async Task ApplyToggle(ToggleButton toggle, string name, Func<bool, Task> apply)
         {
-            DesktopIconsToggle.IsEnabled = false;
+            toggle.IsEnabled = false;
             try
             {
-                bool visible = DesktopIconsToggle.IsChecked ?? false;
-                await _themeService.ApplyDesktopIconsAsync(visible);
+                await apply(toggle.IsChecked == true);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Desktop icons toggle error: {ex.Message}");
+                Debug.WriteLine($"{name} toggle error: {ex.Message}");
             }
             finally
             {
-                DesktopIconsToggle.IsEnabled = true;
+                toggle.IsEnabled = true;
             }
         }
 
@@ -284,6 +246,26 @@ namespace ClearGlass
             }
         }
 
+        private ThemeSettings ClearGlassSettings(bool refreshExplorer) => new()
+        {
+            IsDarkMode = true,
+            RefreshExplorer = refreshExplorer,
+            IsTaskbarCentered = false,
+            IsTaskViewEnabled = false,
+            IsSearchVisible = false,
+            AreDesktopIconsVisible = false,
+            WallpaperPath = _wallpaperPath
+        };
+
+        private void ShowAppliedSettings(ThemeSettings settings)
+        {
+            ThemeToggle.IsChecked = settings.IsDarkMode;
+            TaskbarAlignmentToggle.IsChecked = settings.IsTaskbarCentered;
+            TaskViewToggle.IsChecked = settings.IsTaskViewEnabled;
+            SearchToggle.IsChecked = settings.IsSearchVisible;
+            DesktopIconsToggle.IsChecked = settings.AreDesktopIconsVisible;
+        }
+
         private async void OnClearGlassThemeClick(object sender, RoutedEventArgs e)
         {
             CancellationTokenSource? cts = null;
@@ -298,16 +280,7 @@ namespace ClearGlass
                 // Create cancellation token with 2 minute timeout
                 cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 
-                // Prepare the theme settings
-                var settings = new ThemeSettings
-                {
-                    IsDarkMode = true,
-                    IsTaskbarCentered = false,
-                    IsTaskViewEnabled = false,
-                    IsSearchVisible = false,
-                    AreDesktopIconsVisible = false,
-                    WallpaperPath = _wallpaperPath
-                };
+                var settings = ClearGlassSettings(refreshExplorer: false);
 
                 // Ensure wallpaper file exists
                 if (!File.Exists(_wallpaperPath))
@@ -326,14 +299,7 @@ namespace ClearGlass
                 var result = await _themeService.ApplySettingsReliableAsync(settings, progress, cts.Token);
 
                 // Update UI toggles to reflect the applied settings
-                Dispatcher.Invoke(() =>
-                {
-                    ThemeToggle.IsChecked = true;
-                    TaskbarAlignmentToggle.IsChecked = false;
-                    TaskViewToggle.IsChecked = false;
-                    SearchToggle.IsChecked = false;
-                    DesktopIconsToggle.IsChecked = false;
-                });
+                ShowAppliedSettings(settings);
 
                 // Explorer has settled. Apply transparency even if another theme setting failed.
                 ClearGlassThemeButton.Content = "Setting up TranslucentTB...";
@@ -2268,17 +2234,7 @@ namespace ClearGlass
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
                 _log.LogDetail("Timeout set to 2 minutes");
 
-                // Prepare the theme settings
-                var settings = new ThemeSettings
-                {
-                    IsDarkMode = true,
-                    RefreshExplorer = true,
-                    IsTaskbarCentered = false,
-                    IsTaskViewEnabled = false,
-                    IsSearchVisible = false,
-                    AreDesktopIconsVisible = false,
-                    WallpaperPath = _wallpaperPath
-                };
+                var settings = ClearGlassSettings(refreshExplorer: true);
 
                 // Ensure wallpaper file exists
                 if (!File.Exists(_wallpaperPath))
@@ -2299,14 +2255,7 @@ namespace ClearGlass
 
                 // Update UI toggles to reflect the applied settings
                 _log.LogDetail("Updating UI toggle states...");
-                Dispatcher.Invoke(() =>
-                {
-                    ThemeToggle.IsChecked = true;
-                    TaskbarAlignmentToggle.IsChecked = false;
-                    TaskViewToggle.IsChecked = false;
-                    SearchToggle.IsChecked = false;
-                    DesktopIconsToggle.IsChecked = false;
-                });
+                ShowAppliedSettings(settings);
 
                 if (result.Success)
                 {
