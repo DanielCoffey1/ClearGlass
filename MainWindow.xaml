@@ -998,6 +998,15 @@
                     <StackPanel VerticalAlignment="Top" 
                               HorizontalAlignment="Center"
                               Margin="0,0,0,10">
+                        <Border Background="#20FFFFFF" CornerRadius="10" Margin="0,0,0,15" Padding="15">
+                            <StackPanel MaxWidth="430">
+                                <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="False"
+                                          Content="Set UAC to Never notify on Run Clear Glass"
+                                          Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold"/>
+                                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}"
+                                           Text="Reduces security for all administrators on this PC. Apps can make changes without asking for approval. The setting stays in effect until you change it in Windows User Account Control settings."/>
+                            </StackPanel>
+                        </Border>
                         <Border Background="#20FFFFFF"
                                 CornerRadius="10"
                                 Margin="0,0,0,15"
@@ -1336,6 +1345,15 @@
                     <StackPanel VerticalAlignment="Top" 
                               HorizontalAlignment="Center"
                               Margin="0,0,0,10">
+                        <Border Background="#20FFFFFF" CornerRadius="10" Margin="0,0,0,15" Padding="15">
+                            <StackPanel MaxWidth="430">
+                                <CheckBox IsChecked="{Binding IsChecked, ElementName=NeverNotifyCheckBox, Mode=TwoWay}"
+                                          Content="Set UAC to Never notify on Run Clear Glass"
+                                          Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold"/>
+                                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}"
+                                           Text="Reduces security for all administrators on this PC. Apps can make changes without asking for approval. The setting stays in effect until you change it in Windows User Account Control settings."/>
+                            </StackPanel>
+                        </Border>
                         <Border Background="#20FFFFFF"
                                 CornerRadius="10"
                                 Margin="0,0,0,15"

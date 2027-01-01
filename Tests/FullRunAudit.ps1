@@ -22,7 +22,7 @@ if ($theme.IndexOf('ApplySettingsReliableAsync') -lt 0 -or
     throw 'Standalone theme must apply TranslucentTB once after theme settings without running cleanup'
 }
 $last = -1
-foreach ($step in 'CreateRestorePoint(', 'OptimizeWindows(cleanup, deferSearchToTheme: true)',
+foreach ($step in 'CreateRestorePoint(', 'OptimizeWindows(cleanup, deferSearchToTheme: true, neverNotify: neverNotify)',
                   'RemoveWindowsAIOnlySilent(', 'RemoveWindowsBloatwareForFullRun(',
                   'RemoveEdgeForFullRun', 'ClearStartMenuForFullRun', 'EnsureGameBar.ps1', 'ApplyClearGlassThemeSilent(',
                   'TranslucentTBService.ApplyAsync') {

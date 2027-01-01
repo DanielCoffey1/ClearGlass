@@ -29,3 +29,11 @@ if (Select-String -Path $optimizer -Pattern 'Checkpoint-Computer|Enable-Computer
     throw 'Restore points must be managed by ClearGlass'
 }
 "Passed. $($full.Count) actions previewed."
+$selected = & $optimizer -Preview -NeverNotify -SkipDiskCleanup
+$isolated = & $optimizer -Preview -NeverNotify -OneDriveOnly
+$delta = @(Compare-Object $skip $selected | ForEach-Object InputObject)
+if ($delta.Count -ne 2 -or (Compare-Object $oneDrive $isolated)) { throw 'Unexpected UAC scope' }
+foreach ($name in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop') {
+    if ($delta -notcontains "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | $name | DWord | 0" -or
+        ($full -match $name)) { throw "Unexpected UAC preference: $name" }
+}

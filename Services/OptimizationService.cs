@@ -12,9 +12,10 @@ namespace ClearGlass.Services
     {
         public const string PartialFailure = @"Some changes failed. See %LOCALAPPDATA%\ClearGlass\Logs\Optimization.log for details.";
 
-        public Task<OptimizationOutcome> OptimizeWindows(bool runDiskCleanup, bool deferSearchToTheme = false) =>
+        public Task<OptimizationOutcome> OptimizeWindows(bool runDiskCleanup, bool deferSearchToTheme = false, bool neverNotify = false) =>
             RunOptimizationScript(runDiskCleanup ? "" : "-SkipDiskCleanup",
-                deferSearchToTheme ? "-DeferSearchToTheme" : "");
+                deferSearchToTheme ? "-DeferSearchToTheme" : "",
+                neverNotify ? "-NeverNotify" : "");
 
         public async Task RemoveOneDrive()
         {

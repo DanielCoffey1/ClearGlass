@@ -3,6 +3,7 @@ param(
     [switch]$SkipDiskCleanup,
     [switch]$OneDriveOnly,
     [switch]$DeferSearchToTheme,
+    [switch]$NeverNotify,
     [switch]$Preview
 )
 
@@ -344,6 +345,13 @@ function Optimize-Windows {
                 Set-Service -Name $service -StartupType $mode
                 Stop-Service -Name $service -Force
             }
+        }
+    }
+
+    if ($NeverNotify) {
+        Set-Preferences "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" @{
+            ConsentPromptBehaviorAdmin = 0
+            PromptOnSecureDesktop = 0
         }
     }
 

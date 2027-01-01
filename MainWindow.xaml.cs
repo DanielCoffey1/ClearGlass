@@ -505,6 +505,7 @@ namespace ClearGlass
 
             bool restore = RestorePointCheckBox.IsChecked == true;
             bool cleanup = DiskCleanupCheckBox.IsChecked == true;
+            bool neverNotify = NeverNotifyCheckBox.IsChecked == true;
             bool uninstallAfterRun = UninstallAfterRunCheckBox.IsEnabled && UninstallAfterRunCheckBox.IsChecked == true;
             _running = true;
             HomePanel.IsEnabled = false;
@@ -513,7 +514,8 @@ namespace ClearGlass
             RunOverlay.Visibility = Visibility.Visible;
             CancelFullRun.Visibility = Visibility.Visible;
             RunProgress.Value = 0;
-            RunDetails.Text = "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
+            RunDetails.Text = (neverNotify ? "UAC will be set to Never notify for all administrators. Apps can make changes without approval.\n\n" : "") +
+                "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
                 OptimizationNotice(restore, cleanup).Trim();
             if (uninstallAfterRun)
                 RunDetails.Text += "\nClearGlass will uninstall after completion, including runs with minor warnings.";
@@ -561,7 +563,7 @@ namespace ClearGlass
 
                 await Step("Windows settings and OneDrive removal", async () =>
                 {
-                    var outcome = await _optimizationService.OptimizeWindows(cleanup, deferSearchToTheme: true);
+                    var outcome = await _optimizationService.OptimizeWindows(cleanup, deferSearchToTheme: true, neverNotify: neverNotify);
                     if (outcome == OptimizationOutcome.Failure)
                         throw new InvalidOperationException(OptimizationService.PartialFailure);
                     optionalSettingsSkipped = outcome == OptimizationOutcome.OptionalSettingsSkipped;
