@@ -40,12 +40,5 @@ namespace ClearGlass
             DialogResult = true;
             Close();
         }
-
-        private void OnCancelClick(object sender, RoutedEventArgs e)
-        {
-            Choice = BrowserChoice.Cancel;
-            DialogResult = false;
-            Close();
-        }
     }
-} 
+}
