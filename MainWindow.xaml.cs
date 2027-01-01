@@ -1404,6 +1404,31 @@ namespace ClearGlass
             }
         }
 
+        private static async Task RunStandaloneTweak(string fileName, string script, string success, string warning)
+        {
+            string path = Path.Combine(Path.GetTempPath(), fileName);
+            await File.WriteAllTextAsync(path, script);
+
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{path}\"",
+                UseShellExecute = true,
+                Verb = "runas",
+                CreateNoWindow = false
+            });
+            if (process != null)
+            {
+                await process.WaitForExitAsync();
+                if (process.ExitCode == 0)
+                    CustomMessageBox.Show(success, "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                else
+                    CustomMessageBox.Show(warning, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            File.Delete(path);
+        }
+
         private async void OnDisablePrivacyPermissionsClick(object sender, RoutedEventArgs e)
         {
             try
@@ -1435,45 +1460,9 @@ namespace ClearGlass
                         Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'ShowSyncProviderNotifications' -Value 0 -Type DWord -Force
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "DisablePrivacyPermissions.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "Privacy settings have been updated successfully!",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Some privacy settings may not have been updated successfully. Please check Windows Settings for more information.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("DisablePrivacyPermissions.ps1", script,
+                        "Privacy settings have been updated successfully!",
+                        "Some privacy settings may not have been updated successfully. Please check Windows Settings for more information.");
                 }
             }
             catch (Exception ex)
@@ -1516,45 +1505,9 @@ namespace ClearGlass
                         Start-Process explorer
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "SetThisPCDefault.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "File Explorer has been set to show 'This PC' by default.\nExplorer has been restarted to apply the changes.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to set 'This PC' as default view. Please try again or check system permissions.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("SetThisPCDefault.ps1", script,
+                        "File Explorer has been set to show 'This PC' by default.\nExplorer has been restarted to apply the changes.",
+                        "Failed to set 'This PC' as default view. Please try again or check system permissions.");
                 }
             }
             catch (Exception ex)
@@ -1591,45 +1544,9 @@ namespace ClearGlass
                         Start-Process explorer
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "RestoreClassicMenu.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "Classic context menu has been restored.\nExplorer has been restarted to apply the changes.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to restore classic context menu. Please try again or check system permissions.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("RestoreClassicMenu.ps1", script,
+                        "Classic context menu has been restored.\nExplorer has been restarted to apply the changes.",
+                        "Failed to restore classic context menu. Please try again or check system permissions.");
                 }
             }
             catch (Exception ex)
@@ -1874,45 +1791,9 @@ namespace ClearGlass
                         Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Name 'TaskbarEndTask' -Value 1 -Type DWord -Force
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "EnableEndTask.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "End Task feature has been enabled in taskbar context menu.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to enable End Task feature.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("EnableEndTask.ps1", script,
+                        "End Task feature has been enabled in taskbar context menu.",
+                        "Failed to enable End Task feature.");
                 }
             }
             catch (Exception ex)
