@@ -49,8 +49,8 @@ if ($run.IndexOf('ThrowIfCancellationRequested') -lt 0 -or
     $run.IndexOf('ThrowIfCancellationRequested') -gt $run.IndexOf('CreateRestorePoint(')) {
     throw 'Countdown must be cancelable before changes'
 }
-$unattended = [regex]::Match($service, '(?s)public async Task RemoveWindowsBloatwareForFullRun.*?(?=public async Task ClearStartMenuWithRecommendationsDisabled)').Value
-if ($unattended -match 'MessageBox|ShowWarning|ShowError' -or
+$unattended = [regex]::Match($service, '(?s)public async Task RemoveWindowsBloatwareForFullRun.*?(?=private bool AskUserAboutStartMenuClearing)').Value
+if (!$unattended -or $unattended -match 'MessageBox|ShowWarning|ShowError' -or
     !$unattended.Contains('"-Force", "-Silent"') -or !$unattended.Contains('"-DeferExplorerRestart"')) {
     throw 'Unattended cleanup must skip prompts and defer the shell restart'
 }
