@@ -4,556 +4,264 @@
         xmlns:local="clr-namespace:ClearGlass"
         Title="Clear Glass" Height="600" Width="500"
         WindowStartupLocation="CenterScreen"
-        Background="Transparent"
-        AllowsTransparency="True"
-        WindowStyle="None"
-        BorderThickness="1"
-        BorderBrush="{StaticResource GlassBorder}">
+        Background="Transparent" AllowsTransparency="True" WindowStyle="None"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display"
+        Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
     <Window.Resources>
         <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}"/>
+        <Style x:Key="TinyButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="FooterButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="2,4"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource GlassBackground}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style x:Key="RowIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{StaticResource AccentBlue}"/>
+            <Setter Property="StrokeThickness" Value="1.4"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style x:Key="OptionLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <Style x:Key="SwitchLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        </Style>
         <Style TargetType="ToggleButton">
-            <Setter Property="Width" Value="50"/>
-            <Setter Property="Height" Value="26"/>
+            <Setter Property="Grid.Column" Value="3"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Grid>
-                            <Border x:Name="BackgroundBorder"
-                                    Background="{StaticResource GlassBackground}"
-                                    CornerRadius="13"
-                                    BorderThickness="1"
-                                    BorderBrush="{StaticResource GlassBorder}">
-                                <Border.Effect>
-                                    <DropShadowEffect ShadowDepth="0" BlurRadius="10" Color="#40000000"/>
-                                </Border.Effect>
-                            </Border>
-                            <Border x:Name="Slider"
-                                    Width="20" Height="20"
-                                    CornerRadius="10"
-                                    Background="{StaticResource TextPrimary}"
-                                    HorizontalAlignment="Left"
-                                    Margin="3,0,0,0">
-                                <Border.Effect>
-                                    <DropShadowEffect ShadowDepth="0" BlurRadius="5" Color="#40000000"/>
-                                </Border.Effect>
-                            </Border>
-                        </Grid>
+                        <Border x:Name="Track" Background="#385068" CornerRadius="12"
+                                BorderThickness="1" BorderBrush="{StaticResource GlassBorder}">
+                            <Ellipse x:Name="Knob" Width="16" Height="16" Margin="3,0"
+                                     HorizontalAlignment="Left" Fill="{StaticResource TextPrimary}">
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource PrimaryBlue}"/>
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <ColorAnimation 
-                                                Storyboard.TargetName="BackgroundBorder"
-                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                To="#2196F3"
-                                                Duration="0:0:0.2"/>
-                                            <ThicknessAnimation 
-                                                Storyboard.TargetName="Slider"
-                                                Storyboard.TargetProperty="Margin"
-                                                To="27,0,0,0"
-                                                Duration="0:0:0.2">
-                                                <ThicknessAnimation.EasingFunction>
-                                                    <CubicEase EasingMode="EaseOut"/>
-                                                </ThicknessAnimation.EasingFunction>
-                                            </ThicknessAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="Knob" To="20" Duration="0:0:0.2"
+                                                Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <ColorAnimation 
-                                                Storyboard.TargetName="BackgroundBorder"
-                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                To="#20FFFFFF"
-                                                Duration="0:0:0.2"/>
-                                            <ThicknessAnimation 
-                                                Storyboard.TargetName="Slider"
-                                                Storyboard.TargetProperty="Margin"
-                                                To="3,0,0,0"
-                                                Duration="0:0:0.2">
-                                                <ThicknessAnimation.EasingFunction>
-                                                    <CubicEase EasingMode="EaseOut"/>
-                                                </ThicknessAnimation.EasingFunction>
-                                            </ThicknessAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="Knob" To="0" Duration="0:0:0.2"
+                                                Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-        </Style>
-        <Style TargetType="Grid">
-            <Setter Property="Margin" Value="0,0,0,20"/>
-        </Style>
-        <Style x:Key="ActionButton" TargetType="Button">
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="Background" Value="{StaticResource PrimaryBlue}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="20"
-                                BorderThickness="1"
-                                BorderBrush="{StaticResource GlassBorder}">
-                            <Border.Effect>
-                                <DropShadowEffect ShadowDepth="0" BlurRadius="10" Color="#40000000"/>
-                            </Border.Effect>
-                            <ContentPresenter HorizontalAlignment="Center" 
-                                            VerticalAlignment="Center"
-                                            Margin="15,5"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{StaticResource LightBlue}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter Property="Background" Value="{StaticResource DarkBlue}"/>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.6"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        
-        <!-- New style for tiny transparent buttons -->
-        <Style x:Key="TinyButton" TargetType="Button">
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#AAFFFFFF"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="Normal"/>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="14"
-                                BorderThickness="1"
-                                BorderBrush="#40FFFFFF"
-                                Padding="0,2">
-                            <ContentPresenter HorizontalAlignment="Center" 
-                                            VerticalAlignment="Center"
-                                            Margin="8,2"/>
-                        </Border>
+                    <ControlTemplate TargetType="CheckBox">
+                        <DockPanel Background="Transparent">
+                            <Border x:Name="Box" Width="17" Height="17" CornerRadius="4"
+                                    BorderThickness="1" BorderBrush="{StaticResource TextSecondary}">
+                                <Path x:Name="Tick" Data="M3,7 L6,10 L12,4" Stroke="White"
+                                      StrokeLineJoin="Round" StrokeThickness="1.8" Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#20FFFFFF"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                                <Setter Property="BorderBrush" Value="#60FFFFFF"/>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource PrimaryBlue}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter Property="Background" Value="#30FFFFFF"/>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.62"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        
-        <!-- Custom ScrollViewer Style -->
-        <Style TargetType="ScrollViewer">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollViewer">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            
-                            <ScrollContentPresenter Grid.Column="0" 
-                                                  Margin="{TemplateBinding Padding}"/>
-                            
-                            <ScrollBar x:Name="PART_VerticalScrollBar"
-                                     Grid.Column="1"
-                                     Orientation="Vertical"
-                                     ViewportSize="{TemplateBinding ViewportHeight}"
-                                     Maximum="{TemplateBinding ScrollableHeight}"
-                                     Value="{TemplateBinding VerticalOffset}"
-                                     Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}">
-                                <ScrollBar.Style>
-                                    <Style TargetType="ScrollBar">
-                                        <Setter Property="Width" Value="8"/>
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="BorderThickness" Value="0"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ScrollBar">
-                                                    <Grid>
-                                                        <Track x:Name="PART_Track" 
-                                                               IsDirectionReversed="True">
-                                                            <Track.Thumb>
-                                                                <Thumb x:Name="Thumb" 
-                                                                       Background="#40FFFFFF"
-                                                                       BorderThickness="0">
-                                                                    <Thumb.Style>
-                                                                        <Style TargetType="Thumb">
-                                                                            <Setter Property="Template">
-                                                                                <Setter.Value>
-                                                                                    <ControlTemplate TargetType="Thumb">
-                                                                                        <Border Background="{TemplateBinding Background}"
-                                                                                                CornerRadius="4"/>
-                                                                                    </ControlTemplate>
-                                                                                </Setter.Value>
-                                                                            </Setter>
-                                                                            <Style.Triggers>
-                                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                                    <Setter Property="Background" Value="#60FFFFFF"/>
-                                                                                </Trigger>
-                                                                                <Trigger Property="IsDragging" Value="True">
-                                                                                    <Setter Property="Background" Value="#80FFFFFF"/>
-                                                                                </Trigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </Thumb.Style>
-                                                                </Thumb>
-                                                            </Track.Thumb>
-                                                        </Track>
-                                                    </Grid>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </ScrollBar.Style>
-                            </ScrollBar>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        
     </Window.Resources>
 
     <Grid>
-        <Border x:Name="HomePanel" CornerRadius="10"
-                Background="#80000000" 
-                BorderThickness="1" 
-                BorderBrush="{StaticResource GlassBorder}"
-                Margin="10">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
-            </Border.Effect>
-            
-            <Grid Margin="20,20,20,43">
+        <Border x:Name="HomePanel" Style="{StaticResource GlassFrame}" Padding="20,16,20,12">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
+                    <RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Height="30" VerticalAlignment="Top" Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    
-                    <TextBlock Text="Clear Glass"
-                               Grid.Column="1"
-                               FontSize="28"
-                               FontWeight="Normal"
-                               FontFamily="Gabriola, 'Segoe Script', 'Brush Script MT', Cursive"
-                               Foreground="{StaticResource PrimaryBlue}"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center">
-                        <TextBlock.Effect>
-                            <DropShadowEffect ShadowDepth="0" 
-                                              BlurRadius="15" 
-                                              Color="#40000000" 
-                                              Opacity="0.3"/>
-                        </TextBlock.Effect>
-                    </TextBlock>
-                    
-                    <Button x:Name="CloseButton"
-                            Grid.Column="2"
-                            Content="✕"
-                            Width="30"
-                            Height="30"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="{StaticResource TextPrimary}"
-                            Click="OnCloseButtonClick"/>
+                <Grid Margin="0,0,0,16">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="32" Height="32" Margin="0,0,12,0">
+                            <Rectangle RadiusX="5" RadiusY="5" Fill="{StaticResource PrimaryBlue}" Margin="8,0,0,8"/>
+                            <Rectangle RadiusX="5" RadiusY="5" Margin="0,8,8,0"
+                                       Fill="#8085CAFF" Stroke="#C4E8FF" StrokeThickness="1.25"/>
+                        </Grid>
+                        <TextBlock Text="Clear Glass" Style="{StaticResource Heading}" FontSize="23"/>
+                    </StackPanel>
+                    <Button x:Name="CloseButton" Style="{StaticResource CloseButtonStyle}" Click="OnCloseButtonClick"/>
                 </Grid>
 
-                <UniformGrid Grid.Row="1" Columns="1" Margin="40,0,40,0">
-                    <Grid Margin="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="120"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Taskbar:"
-                                 Grid.Column="0"
-                                 FontSize="14"
-                                 FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextPrimary}">
-                            <TextBlock.Effect>
-                                <DropShadowEffect ShadowDepth="0" 
-                                                  BlurRadius="20" 
-                                                  Color="#40000000" 
-                                                  Opacity="0.5"/>
-                            </TextBlock.Effect>
-                        </TextBlock>
-                        <TextBlock Text="Left" Grid.Column="1" VerticalAlignment="Center" Margin="0"/>
-                        <ToggleButton x:Name="TaskbarAlignmentToggle"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Center"
-                                    Margin="0"
-                                    Click="OnTaskbarAlignmentToggle"/>
-                        <TextBlock Text="Center" Grid.Column="3" VerticalAlignment="Center"/>
-                    </Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}" Padding="16,8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="34"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="48"/>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="48"/>
+                                </Grid.ColumnDefinitions>
 
-                    <Grid Margin="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="120"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Task View:"
-                                 Grid.Column="0"
-                                 FontSize="14"
-                                 FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextPrimary}">
-                            <TextBlock.Effect>
-                                <DropShadowEffect ShadowDepth="0" 
-                                                  BlurRadius="20" 
-                                                  Color="#40000000" 
-                                                  Opacity="0.5"/>
-                            </TextBlock.Effect>
-                        </TextBlock>
-                        <TextBlock Text="Hide" Grid.Column="1" VerticalAlignment="Center" Margin="0"/>
-                        <ToggleButton x:Name="TaskViewToggle"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Center"
-                                    Margin="0"
-                                    Click="OnTaskViewToggle"/>
-                        <TextBlock Text="Show" Grid.Column="3" VerticalAlignment="Center"/>
-                    </Grid>
+                                <Path Grid.Row="0" Style="{StaticResource RowIcon}" Data="M2,4 H18 V16 H2 Z M2,12 H18 M5,14 H6 M9,14 H10"/>
+                                <TextBlock Grid.Row="0" Text="Taskbar:" Style="{StaticResource OptionLabel}"/>
+                                <TextBlock Grid.Row="0" Grid.Column="2" Text="Left" Style="{StaticResource SwitchLabel}" TextAlignment="Right"/>
+                                <ToggleButton Grid.Row="0" x:Name="TaskbarAlignmentToggle" Click="OnTaskbarAlignmentToggle"
+                                              AutomationProperties.Name="Taskbar"/>
+                                <TextBlock Grid.Row="0" Grid.Column="4" Text="Center" Style="{StaticResource SwitchLabel}"/>
 
-                    <Grid Margin="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="120"/>
-                            <ColumnDefinition Width="140"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Search:"
-                                 Grid.Column="0"
-                                 FontSize="14"
-                                 FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextPrimary}">
-                            <TextBlock.Effect>
-                                <DropShadowEffect ShadowDepth="0" 
-                                                  BlurRadius="20" 
-                                                  Color="#40000000" 
-                                                  Opacity="0.5"/>
-                            </TextBlock.Effect>
-                        </TextBlock>
-                        <TextBlock Text="Hide" Grid.Column="1" VerticalAlignment="Center" Margin="0"/>
-                        <ToggleButton x:Name="SearchToggle"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Center"
-                                    Margin="0"
-                                    Click="OnSearchToggle"/>
-                        <TextBlock Text="Icon" Grid.Column="3" VerticalAlignment="Center"/>
-                    </Grid>
+                                <Path Grid.Row="1" Style="{StaticResource RowIcon}" Data="M2,4 H13 V13 H2 Z M16,7 H18 V16 H7 V15"/>
+                                <TextBlock Grid.Row="1" Text="Task View:" Style="{StaticResource OptionLabel}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="2" Text="Hide" Style="{StaticResource SwitchLabel}" TextAlignment="Right"/>
+                                <ToggleButton Grid.Row="1" x:Name="TaskViewToggle" Click="OnTaskViewToggle"
+                                              AutomationProperties.Name="Task View"/>
+                                <TextBlock Grid.Row="1" Grid.Column="4" Text="Show" Style="{StaticResource SwitchLabel}"/>
 
-                    <Grid Margin="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="120"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Desktop Icons:"
-                                 Grid.Column="0"
-                                 FontSize="14"
-                                 FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextPrimary}">
-                            <TextBlock.Effect>
-                                <DropShadowEffect ShadowDepth="0" 
-                                                  BlurRadius="20" 
-                                                  Color="#40000000" 
-                                                  Opacity="0.5"/>
-                            </TextBlock.Effect>
-                        </TextBlock>
-                        <TextBlock Text="Hide" Grid.Column="1" VerticalAlignment="Center" Margin="0"/>
-                        <ToggleButton x:Name="DesktopIconsToggle"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Center"
-                                    Margin="0"
-                                    Click="OnDesktopIconsToggle"/>
-                        <TextBlock Text="Show" Grid.Column="3" VerticalAlignment="Center"/>
-                    </Grid>
+                                <Path Grid.Row="2" Style="{StaticResource RowIcon}" Data="M14,8.5 A5.5,5.5 0 1 1 3,8.5 A5.5,5.5 0 1 1 14,8.5 M12.5,12.5 L17.5,17.5"/>
+                                <TextBlock Grid.Row="2" Text="Search:" Style="{StaticResource OptionLabel}"/>
+                                <TextBlock Grid.Row="2" Grid.Column="2" Text="Hide" Style="{StaticResource SwitchLabel}" TextAlignment="Right"/>
+                                <ToggleButton Grid.Row="2" x:Name="SearchToggle" Click="OnSearchToggle"
+                                              AutomationProperties.Name="Search"/>
+                                <TextBlock Grid.Row="2" Grid.Column="4" Text="Icon" Style="{StaticResource SwitchLabel}"/>
 
-                    <Grid Margin="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="40"/>
-                            <ColumnDefinition Width="120"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Theme:"
-                                 Grid.Column="0"
-                                 FontSize="14"
-                                 FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextPrimary}">
-                            <TextBlock.Effect>
-                                <DropShadowEffect ShadowDepth="0" 
-                                                  BlurRadius="20" 
-                                                  Color="#40000000" 
-                                                  Opacity="0.5"/>
-                            </TextBlock.Effect>
-                        </TextBlock>
-                        <TextBlock Text="Light" Grid.Column="1" VerticalAlignment="Center" Margin="0"/>
-                        <ToggleButton x:Name="ThemeToggle"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Center"
-                                    Margin="0"
-                                    Click="OnThemeToggle"/>
-                        <TextBlock Text="Dark" Grid.Column="3" VerticalAlignment="Center"/>
-                    </Grid>
-                </UniformGrid>
+                                <Path Grid.Row="3" Style="{StaticResource RowIcon}" Data="M3,3 H8 V8 H3 Z M12,3 H17 V8 H12 Z M3,12 H8 V17 H3 Z M12,12 H17 V17 H12 Z"/>
+                                <TextBlock Grid.Row="3" Text="Desktop Icons:" Style="{StaticResource OptionLabel}"/>
+                                <TextBlock Grid.Row="3" Grid.Column="2" Text="Hide" Style="{StaticResource SwitchLabel}" TextAlignment="Right"/>
+                                <ToggleButton Grid.Row="3" x:Name="DesktopIconsToggle" Click="OnDesktopIconsToggle"
+                                              AutomationProperties.Name="Desktop Icons"/>
+                                <TextBlock Grid.Row="3" Grid.Column="4" Text="Show" Style="{StaticResource SwitchLabel}"/>
 
-                <!-- Action buttons section -->
-                <Grid Grid.Row="2" Margin="0,10,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
+                                <Path Grid.Row="4" Style="{StaticResource RowIcon}" Data="M11,2.5 A7.5,7.5 0 1 0 17.5,12 A6.5,6.5 0 0 1 11,2.5 Z"/>
+                                <TextBlock Grid.Row="4" Text="Theme:" Style="{StaticResource OptionLabel}"/>
+                                <TextBlock Grid.Row="4" Grid.Column="2" Text="Light" Style="{StaticResource SwitchLabel}" TextAlignment="Right"/>
+                                <ToggleButton Grid.Row="4" x:Name="ThemeToggle" Click="OnThemeToggle"
+                                              AutomationProperties.Name="Theme"/>
+                                <TextBlock Grid.Row="4" Grid.Column="4" Text="Dark" Style="{StaticResource SwitchLabel}"/>
+                            </Grid>
+                        </Border>
 
-                    <!-- Recommended Addons Button -->
-                    <Button Grid.Row="0"
-                            Grid.ColumnSpan="2"
-                            Content="Recommended Addons" 
-                            Style="{StaticResource ActionButton}"
-                            Width="200"
-                            Height="36"
-                            x:Name="RecommendedAddonsButton"
-                            Click="OnRecommendedAddonsClick"
-                            Margin="0,0,0,15"
-                            HorizontalAlignment="Center"/>
-
-                    <Button Content="Clear Glass Theme" 
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            Style="{StaticResource ActionButton}"
-                            Margin="0,0,10,15"
-                            ToolTip="Apply the theme and set up TranslucentTB for a clear taskbar. Installs TranslucentTB if missing."
-                            x:Name="ClearGlassThemeButton"
-                            Click="OnClearGlassThemeClick"/>
-
-                    <Button Content="Windows Optimization" 
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Style="{StaticResource ActionButton}"
-                            Margin="10,0,0,15"
-                            x:Name="WindowsOptimizationButton"
-                            Click="OnWindowsOptimizationClick"/>
-
-                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,10">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                            <CheckBox x:Name="RestorePointCheckBox" IsChecked="True"
-                                      Content="Create a restore point" Foreground="{StaticResource TextPrimary}"
-                                      VerticalContentAlignment="Center" Margin="0,0,20,0"
-                                      ToolTip="Before optimization, bloatware removal or uninstalling apps. Resets when Clear Glass restarts."/>
-                            <CheckBox x:Name="DiskCleanupCheckBox" IsChecked="True"
-                                      Content="Run Disk Cleanup" Foreground="{StaticResource TextPrimary}"
-                                      VerticalContentAlignment="Center"
-                                      ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
+                        <Button x:Name="RecommendedAddonsButton" Click="OnRecommendedAddonsClick"
+                                Content="Recommended Addons" Margin="0,0,0,8"/>
+                        <UniformGrid Columns="2" Margin="-4,0,-4,12">
+                            <Button x:Name="ClearGlassThemeButton" Content="Clear Glass Theme" Margin="4,0"
+                                    Click="OnClearGlassThemeClick" Padding="4,6"
+                                    ToolTip="Apply the theme and set up TranslucentTB for a clear taskbar. Installs TranslucentTB if missing."/>
+                            <Button x:Name="WindowsOptimizationButton" Content="Windows Optimization"
+                                    Click="OnWindowsOptimizationClick" Margin="4,0"/>
+                        </UniformGrid>
+                        <StackPanel Margin="4,0,4,8">
+                            <UniformGrid Columns="2">
+                                <CheckBox x:Name="RestorePointCheckBox" IsChecked="True" Content="Create a restore point"
+                                          ToolTip="Before optimization, bloatware removal or uninstalling apps. Resets when Clear Glass restarts."/>
+                                <CheckBox x:Name="DiskCleanupCheckBox" IsChecked="True" Content="Run Disk Cleanup"
+                                          ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
+                            </UniformGrid>
+                            <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="True" Margin="0,4"
+                                      Content="Set UAC to Never notify (reduces security)"
+                                      ToolTip="Run Clear Glass will let apps make changes without approval for all administrators on this PC. Uncheck to leave your current UAC setting unchanged."/>
+                            <CheckBox x:Name="UninstallAfterRunCheckBox" IsChecked="False"
+                                      Content="Uninstall ClearGlass when finished" ToolTipService.ShowOnDisabled="True"
+                                      ToolTip="Minor warnings allow uninstall. Cancellation or a critical failure keeps ClearGlass installed. Your Windows changes, wallpaper and TranslucentTB stay in place."/>
                         </StackPanel>
-                        <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="True"
-                                  Content="Set UAC to Never notify (reduces security)"
-                                  Foreground="{StaticResource TextPrimary}"
-                                  HorizontalAlignment="Left" VerticalContentAlignment="Center" Margin="0,8,0,0"
-                                  ToolTip="Run Clear Glass will let apps make changes without approval for all administrators on this PC. Uncheck to leave your current UAC setting unchanged."/>
-                        <CheckBox x:Name="UninstallAfterRunCheckBox" IsChecked="False"
-                                  Content="Uninstall ClearGlass when finished" Foreground="{StaticResource TextPrimary}"
-                                  HorizontalAlignment="Left" VerticalContentAlignment="Center" Margin="0,8,0,0"
-                                  ToolTipService.ShowOnDisabled="True"
-                                  ToolTip="Minor warnings allow uninstall. Cancellation or a critical failure keeps ClearGlass installed. Your Windows changes, wallpaper and TranslucentTB stay in place."/>
                     </StackPanel>
-
-                    <Button Content="Run Clear Glass"
-                            Grid.Row="3"
-                            Grid.ColumnSpan="2"
-                            Style="{StaticResource ActionButton}"
-                            Width="200"
-                            Margin="0,0,0,8"
-                            ToolTip="Starts automatically after a 10-second countdown. Click Cancel to stop before changes begin."
-                            x:Name="ClearGlassButton"
-                            Click="OnClearGlassClick"/>
-
-                    <!-- Tiny buttons -->
-                    <StackPanel Grid.Row="4"
-                              Grid.ColumnSpan="2"
-                              Orientation="Horizontal" 
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Margin="0,5,0,0">
-                        <Button Content="Auto Login" 
-                                Style="{StaticResource TinyButton}"
-                                Width="75"
-                                Height="28"
-                                Margin="0,0,5,0"
-                                x:Name="AutoLoginButton"
-                                Click="OnAutoLoginClick"/>
-                        <Button Content="Keep Apps" 
-                                Style="{StaticResource TinyButton}"
-                                Width="75"
-                                Height="28"
-                                Margin="5,0"
-                                x:Name="KeepAppsButton"
-                                Click="OnKeepAppsClick"/>
-                        <Button Content="Tweaks" 
-                                Style="{StaticResource TinyButton}"
-                                Width="75"
-                                Height="28"
-                                Margin="5,0"
-                                x:Name="TweaksButton"
-                                Click="OnTweaksClick"/>
-                        <Button Content="Uninstaller"
-                                Style="{StaticResource TinyButton}"
-                                Width="75"
-                                Height="28"
-                                Margin="5,0"
-                                x:Name="RemoveAppsButton"
-                                Click="OnRemoveAppsClick"/>
-                        <Button Content="Support Us" 
-                                Style="{StaticResource TinyButton}"
-                                Width="75"
-                                Height="28"
-                                Margin="5,0,0,0"
-                                x:Name="SupportUsButton"
-                                Click="OnSupportUsClick"/>
-                    </StackPanel>
-                </Grid>
+                </ScrollViewer>
+                <Button Grid.Row="2" x:Name="ClearGlassButton" Content="Run Clear Glass" Click="OnClearGlassClick"
+                        Style="{StaticResource PrimaryButton}" Height="44" FontSize="15" Margin="0,4,0,0"
+                        ToolTip="Starts automatically after a 10-second countdown. Click Cancel to stop before changes begin."/>
+                <TextBlock Grid.Row="3" x:Name="RunStatus" Style="{StaticResource Body}"
+                           FontSize="12" TextAlignment="Center" Margin="0,4,0,0"/>
+                <UniformGrid Grid.Row="4" Columns="5" Margin="0,8,0,0">
+                    <Button x:Name="AutoLoginButton" Content="Auto Login" Click="OnAutoLoginClick" Style="{StaticResource FooterButton}"/>
+                    <Button x:Name="KeepAppsButton" Content="Keep Apps" Click="OnKeepAppsClick" Style="{StaticResource FooterButton}"/>
+                    <Button x:Name="TweaksButton" Content="Tweaks" Click="OnTweaksClick" Style="{StaticResource FooterButton}"/>
+                    <Button x:Name="RemoveAppsButton" Content="Uninstaller" Click="OnRemoveAppsClick" Style="{StaticResource FooterButton}"/>
+                    <Button x:Name="SupportUsButton" Content="Support Us" Click="OnSupportUsClick" Style="{StaticResource FooterButton}"/>
+                </UniformGrid>
             </Grid>
         </Border>
-
-        <TextBlock x:Name="RunStatus" Margin="26,0,26,17" VerticalAlignment="Bottom"
-                   Foreground="{StaticResource TextPrimary}" TextAlignment="Center"
-                   TextWrapping="Wrap" FontSize="12"/>
 
         <!-- Addons Overlay -->
         <Border x:Name="AddonsOverlay"
