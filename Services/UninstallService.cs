@@ -39,7 +39,7 @@ namespace ClearGlass.Services
             {
                 // Step 1: Take initial snapshot of relevant directories
                 progress.Report("Taking initial system snapshot...");
-                await TakeSystemSnapshot(appName);
+                await TakeSystemSnapshot();
 
                 // Step 2: Create a restore point if requested
                 if (createRestorePoint)
@@ -56,13 +56,8 @@ namespace ClearGlass.Services
                 progress.Report("Waiting for uninstaller to complete...");
                 await Task.Delay(2000); // Wait 2 seconds
 
-                // Step 5: Scan for leftover files
-                progress.Report("Performing deep scan for leftover files...");
-                var leftoverFiles = await ScanForLeftoverFiles(appName, packageId);
-
-                // Step 6: Scan for leftover registry entries
-                progress.Report("Scanning for leftover registry entries...");
-                var leftoverRegistry = ScanForLeftoverRegistry(appName, packageId);
+                var (leftoverFiles, leftoverRegistry) = await ScanLeftovers(
+                    appName, packageId, progress, "Performing deep scan for leftover files...");
 
                 if (leftoverFiles.Count > 0 || leftoverRegistry.Count > 0)
                 {
@@ -85,7 +80,7 @@ namespace ClearGlass.Services
             }
         }
 
-        private async Task TakeSystemSnapshot(string appName)
+        private async Task TakeSystemSnapshot()
         {
             var relevantExtensions = new[] { ".exe", ".dll", ".sys", ".ini", ".config", ".dat", ".db", ".xml", ".log" };
             var commonPaths = GetCommonPaths();
@@ -182,6 +177,15 @@ namespace ClearGlass.Services
                     throw new Exception("Failed to create system restore point");
                 }
             }
+        }
+
+        private async Task<(List<string> Files, List<string> Registry)> ScanLeftovers(
+            string appName, string packageId, IProgress<string> progress, string fileStatus)
+        {
+            progress.Report(fileStatus);
+            var files = await ScanForLeftoverFiles(appName, packageId);
+            progress.Report("Scanning for leftover registry entries...");
+            return (files, ScanForLeftoverRegistry(appName, packageId));
         }
 
         private async Task<List<string>> ScanForLeftoverFiles(string appName, string packageId)
@@ -414,11 +418,8 @@ namespace ClearGlass.Services
                 // Take a small pause to ensure all uninstall operations are complete
                 await Task.Delay(2000);
 
-                progress.Report("Scanning for leftover files...");
-                var leftoverFiles = await ScanForLeftoverFiles(appName, packageId);
-
-                progress.Report("Scanning for leftover registry entries...");
-                var leftoverRegistry = ScanForLeftoverRegistry(appName, packageId);
+                var (leftoverFiles, leftoverRegistry) = await ScanLeftovers(
+                    appName, packageId, progress, "Scanning for leftover files...");
 
                 if (leftoverFiles.Count > 0)
                 {
@@ -440,4 +441,4 @@ namespace ClearGlass.Services
             }
         }
     }
-} 
+}

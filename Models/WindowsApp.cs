@@ -1,10 +1,7 @@
-using System.ComponentModel;
-
 namespace ClearGlass.Models
 {
-    public class WindowsApp : INotifyPropertyChanged
+    public class WindowsApp : SelectableApp
     {
-        private bool _isSelected;
         private string _name = string.Empty;
         private string _displayName = string.Empty;
         private string _packageFullName = string.Empty;
@@ -15,7 +12,7 @@ namespace ClearGlass.Models
             set
             {
                 _name = value;
-                OnPropertyChanged(nameof(Name));
+                OnPropertyChanged();
             }
         }
 
@@ -25,7 +22,7 @@ namespace ClearGlass.Models
             set
             {
                 _displayName = value;
-                OnPropertyChanged(nameof(DisplayName));
+                OnPropertyChanged();
             }
         }
 
@@ -35,25 +32,8 @@ namespace ClearGlass.Models
             set
             {
                 _packageFullName = value;
-                OnPropertyChanged(nameof(PackageFullName));
+                OnPropertyChanged();
             }
-        }
-
-        public bool IsSelected
-        {
-            get => _isSelected;
-            set
-            {
-                _isSelected = value;
-                OnPropertyChanged(nameof(IsSelected));
-            }
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        protected virtual void OnPropertyChanged(string propertyName)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
-} 
+}

@@ -176,7 +176,11 @@ Comprehensive removal of Windows AI features and components with enhanced reliab
 
 ### Clear Glass Theme
 
-A modern, minimalist theme that includes:
+Both **Clear Glass Theme** and **Run Clear Glass** set the current user's accent color to **Automatic**. On Windows 11 versions that support Start menu sizing, they also set the size to **Small**. These preferences apply even when dark mode is already on. The light/dark toggle leaves both preferences alone.
+
+If Windows takes more than three seconds to deliver a theme notification, Clear Glass logs a warning and continues to the next step. A slow notification no longer holds up TranslucentTB setup.
+
+The theme also includes the following settings and controls.
 
 - Dark mode with glass effect
 - Left-aligned taskbar option

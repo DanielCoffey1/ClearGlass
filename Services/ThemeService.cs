@@ -1,14 +1,8 @@
-using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Security.Principal;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.IO;
-using System.ComponentModel;
-using System.Windows;
 using ClearGlass.Services.Exceptions;
 using ClearGlass.Services.Features;
 using ClearGlass.Services.Models;
@@ -21,11 +15,10 @@ namespace ClearGlass.Services
     /// <summary>
     /// Main service for managing Windows theme and related settings
     /// </summary>
-    public class ThemeService : IThemeService
+    public class ThemeService
     {
         private const int MaxRetries = 3;
         private readonly TaskbarService _taskbarService;
-        private readonly WidgetService _widgetService;
         private readonly WallpaperService _wallpaperService;
         private readonly DesktopIconsService _desktopIconsService;
         private readonly LoggingService _log;
@@ -33,39 +26,35 @@ namespace ClearGlass.Services
         public ThemeService()
         {
             _taskbarService = new TaskbarService();
-            _widgetService = new WidgetService();
             _wallpaperService = new WallpaperService();
             _desktopIconsService = new DesktopIconsService();
             _log = LoggingService.Instance;
-        }
-
-        private bool IsAdministrator()
-        {
-            try
-            {
-                using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
-                {
-                    WindowsPrincipal principal = new WindowsPrincipal(identity);
-                    return principal.IsInRole(WindowsBuiltInRole.Administrator);
-                }
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         private void BroadcastThemeChange()
         {
             try
             {
-                WindowsApi.BroadcastMessage(WindowsApi.WM_SYSCOLORCHANGE);
-                WindowsApi.BroadcastMessage(WindowsApi.WM_THEMECHANGE);
-                WindowsApi.BroadcastMessage(WindowsApi.WM_SETTINGCHANGE, "ImmersiveColorSet");
+                if (!WindowsApi.BroadcastThemeChange())
+                    _log.LogWarning("Windows could not deliver all theme notifications.");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Error broadcasting theme change: {ex.Message}");
+                _log.LogWarning($"Error broadcasting theme change: {ex.Message}");
+            }
+        }
+
+        private async Task BroadcastThemeChangeAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                // Windows applies its timeout per window. Bound the total wait as well.
+                await Task.Run(BroadcastThemeChange, cancellationToken)
+                    .WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                _log.LogWarning("Theme notification is still pending after 3 seconds. Continuing.");
             }
         }
 
@@ -188,7 +177,7 @@ namespace ClearGlass.Services
 
                     // Broadcast the theme change
                     _log.LogDetail("Broadcasting theme change to Windows...");
-                    BroadcastThemeChange();
+                    await BroadcastThemeChangeAsync(cancellationToken);
 
                     // Small delay for system to process
                     _log.LogWaiting("Waiting for system to apply theme...");
@@ -230,23 +219,11 @@ namespace ClearGlass.Services
         }
 
         // Delegate taskbar properties to TaskbarService
-        public bool IsTaskbarCentered
-        {
-            get => _taskbarService.IsTaskbarCentered;
-            set => _taskbarService.ApplySettings(isTaskbarCentered: value, applyImmediately: false);
-        }
+        public bool IsTaskbarCentered => _taskbarService.IsTaskbarCentered;
 
-        public bool IsTaskViewEnabled
-        {
-            get => _taskbarService.IsTaskViewEnabled;
-            set => _taskbarService.ApplySettings(isTaskViewEnabled: value, applyImmediately: false);
-        }
+        public bool IsTaskViewEnabled => _taskbarService.IsTaskViewEnabled;
 
-        public bool IsSearchVisible
-        {
-            get => _taskbarService.IsSearchVisible;
-            set => _taskbarService.ApplySettings(isSearchVisible: value, applyImmediately: false);
-        }
+        public bool IsSearchVisible => _taskbarService.IsSearchVisible;
 
         /// <summary>
         /// Applies taskbar settings asynchronously with retry, verification, and Explorer restart safeguards
@@ -285,117 +262,19 @@ namespace ClearGlass.Services
             return await _desktopIconsService.SetDesktopIconsVisibleAsync(visible, cancellationToken);
         }
 
-        // Delegate widgets property to WidgetService
-        public bool AreWidgetsEnabled
-        {
-            get => _widgetService.AreWidgetsEnabled;
-            set => _widgetService.AreWidgetsEnabled = value;
-        }
-
         // Delegate desktop icons property to DesktopIconsService
-        public bool AreDesktopIconsVisible
-        {
-            get => _desktopIconsService.AreDesktopIconsVisible;
-            set => _desktopIconsService.AreDesktopIconsVisible = value;
-        }
+        public bool AreDesktopIconsVisible => _desktopIconsService.AreDesktopIconsVisible;
 
-        /// <summary>
-        /// Sets the desktop wallpaper
-        /// </summary>
-        public void SetWallpaper(string path)
+        private OperationResult ApplyPresetPreference(string path, string name, int value, string description)
         {
-            _wallpaperService.SetWallpaper(path);
-        }
-
-        /// <summary>
-        /// Sets the desktop wallpaper with retry and verification
-        /// </summary>
-        public async Task<OperationResult> SetWallpaperAsync(string path, CancellationToken cancellationToken = default)
-        {
-            return await _wallpaperService.SetWallpaperWithRetryAsync(path, cancellationToken);
-        }
-
-        /// <summary>
-        /// Gets the current theme settings
-        /// </summary>
-        public ThemeSettings GetCurrentSettings()
-        {
-            return new ThemeSettings
+            if (RegistryHelper.SetValueVerified(path, name, value, Microsoft.Win32.RegistryValueKind.DWord))
             {
-                IsDarkMode = IsDarkMode,
-                IsTaskbarCentered = IsTaskbarCentered,
-                IsTaskViewEnabled = IsTaskViewEnabled,
-                AreWidgetsEnabled = AreWidgetsEnabled,
-                IsSearchVisible = IsSearchVisible,
-                AreDesktopIconsVisible = AreDesktopIconsVisible
-            };
-        }
-
-        /// <summary>
-        /// Applies the specified theme settings
-        /// </summary>
-        public void ApplySettings(ThemeSettings settings)
-        {
-            if (settings == null)
-                throw new ArgumentNullException(nameof(settings));
-
-            try
-            {
-                // Apply all registry changes first
-                if (settings.IsDarkMode != IsDarkMode)
-                {
-                    // Set accent color settings
-                    RegistryHelper.SetValueWithFallback(RegistryHelper.AccentColorSettingsPath, "EnableTransparency", 1, Microsoft.Win32.RegistryValueKind.DWord);
-                    RegistryHelper.SetValueWithFallback(RegistryHelper.AccentColorSettingsPath, "ColorPrevalence", 0, Microsoft.Win32.RegistryValueKind.DWord);
-                    RegistryHelper.SetValueWithFallback(RegistryHelper.AccentColorSettingsPath, "AccentColor", -1, Microsoft.Win32.RegistryValueKind.DWord);
-                    RegistryHelper.SetValueWithFallback(RegistryHelper.AccentColorSettingsPath, "AccentColorInactive", -1, Microsoft.Win32.RegistryValueKind.DWord);
-
-                    // Set system theme
-                    RegistryHelper.SetValue(RegistryHelper.PersonalizePath, "SystemUsesLightTheme", settings.IsDarkMode ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
-                    RegistryHelper.SetValue(RegistryHelper.PersonalizePath, "AppsUseLightTheme", settings.IsDarkMode ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
-                }
-
-                // Batch taskbar changes
-                _taskbarService.ApplySettings(
-                    isTaskbarCentered: settings.IsTaskbarCentered,
-                    isTaskViewEnabled: settings.IsTaskViewEnabled,
-                    isSearchVisible: settings.IsSearchVisible,
-                    applyImmediately: false
-                );
-
-                // Apply other settings
-                if (settings.AreWidgetsEnabled != AreWidgetsEnabled)
-                {
-                    _widgetService.AreWidgetsEnabled = settings.AreWidgetsEnabled;
-                }
-
-                if (settings.AreDesktopIconsVisible != AreDesktopIconsVisible)
-                {
-                    _desktopIconsService.AreDesktopIconsVisible = settings.AreDesktopIconsVisible;
-                }
-
-                // Set wallpaper if provided
-                if (!string.IsNullOrEmpty(settings.WallpaperPath))
-                {
-                    _wallpaperService.SetWallpaper(settings.WallpaperPath);
-                }
-
-                // Apply all changes at once
-                if (_taskbarService.HasPendingChanges)
-                {
-                    _taskbarService.ApplyPendingChanges();
-                }
-
-                // Broadcast changes
-                BroadcastThemeChange();
+                _log.LogSuccess(description);
+                return OperationResult.Succeeded(description);
             }
-            catch (Exception ex)
-            {
-                throw new ThemeServiceException(
-                    $"Error applying settings: {ex.Message}",
-                    ThemeServiceOperation.RegistryAccess,
-                    ex);
-            }
+
+            _log.LogFailure($"Could not apply {description} ({name})");
+            return OperationResult.Failed(description, 1, details: $"Could not write or verify {name}");
         }
 
         /// <summary>
@@ -410,7 +289,6 @@ namespace ClearGlass.Services
                 throw new ArgumentNullException(nameof(settings));
 
             var stopwatch = Stopwatch.StartNew();
-            _log.ResetStepCounter();
             _log.LogSectionHeader("APPLYING CLEAR GLASS THEME");
             _log.LogInformation("Starting theme application with the following settings:");
             _log.LogDetail($"Dark Mode: {settings.IsDarkMode}");
@@ -429,6 +307,19 @@ namespace ClearGlass.Services
                 // Step 1: Apply dark mode
                 _log.LogStep(1, totalSteps, "Applying Windows Theme");
                 progress?.Report(new ThemeApplicationProgress("Applying theme...", (++currentStep * 100) / totalSteps));
+
+                // Apply these before Explorer refreshes and Windows samples the new wallpaper,
+                // even if the user is already in dark mode.
+                cancellationToken.ThrowIfCancellationRequested();
+                results.Add(ApplyPresetPreference(RegistryHelper.DesktopPath, "AutoColorization", 1, "Automatic accent color"));
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                {
+                    results.Add(ApplyPresetPreference(RegistryHelper.StartMenuPath, "StartMenuSize", 1, "Small Start menu"));
+                }
+                else
+                {
+                    _log.LogDetail("Skipping Start menu size on older versions of Windows.");
+                }
 
                 if (settings.IsDarkMode != IsDarkMode)
                 {
@@ -554,7 +445,7 @@ namespace ClearGlass.Services
 
                 // Final broadcast
                 _log.LogDetail("Broadcasting final theme change notification...");
-                BroadcastThemeChange();
+                await BroadcastThemeChangeAsync(cancellationToken);
 
                 progress?.Report(new ThemeApplicationProgress("Complete", 100));
             }
@@ -589,47 +480,6 @@ namespace ClearGlass.Services
             }
 
             return finalResult;
-        }
-
-        /// <summary>
-        /// Refreshes all Windows UI elements
-        /// </summary>
-        public void RefreshWindows()
-        {
-            try
-            {
-                if (_taskbarService.HasPendingChanges)
-                {
-                    _taskbarService.ApplyPendingChanges();
-                }
-                BroadcastThemeChange();
-                RegistryHelper.FlushChanges(RegistryHelper.TaskbarSettingsPath);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error refreshing Windows: {ex.Message}");
-            }
-        }
-
-        private void CheckRegistryAccess()
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software", false);
-                if (key == null)
-                {
-                    throw new ThemeServiceException(
-                        "Cannot access registry",
-                        ThemeServiceOperation.RegistryAccess);
-                }
-            }
-            catch (Exception ex)
-            {
-                throw new ThemeServiceException(
-                    "Registry access error",
-                    ThemeServiceOperation.RegistryAccess,
-                    ex);
-            }
         }
     }
 }

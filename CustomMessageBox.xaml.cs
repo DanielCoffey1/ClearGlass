@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Media.Imaging;
 
 namespace ClearGlass
 {
@@ -10,6 +9,7 @@ namespace ClearGlass
         private CustomMessageBox()
         {
             InitializeComponent();
+            MaxHeight = SystemParameters.WorkArea.Height;
             
             // Enable window dragging
             this.MouseLeftButtonDown += (s, e) =>
@@ -19,95 +19,52 @@ namespace ClearGlass
             };
         }
 
-        public static MessageBoxResult Show(string message, string title = "Clear Glass", MessageBoxButton buttons = MessageBoxButton.OK, MessageBoxImage icon = MessageBoxImage.None, System.Windows.TextAlignment alignment = System.Windows.TextAlignment.Left)
+        public static MessageBoxResult Show(string message, string title = "Clear Glass",
+            MessageBoxButton buttons = MessageBoxButton.OK, MessageBoxImage icon = MessageBoxImage.None,
+            TextAlignment alignment = TextAlignment.Left, bool focusYes = false)
         {
             var msgBox = new CustomMessageBox();
             msgBox.Title = title;
             msgBox.MessageText.Text = message;
             msgBox.MessageText.TextAlignment = alignment;
 
-            // Configure buttons
-            switch (buttons)
+            if (buttons is MessageBoxButton.OK or MessageBoxButton.OKCancel)
+                msgBox.OkButton.Visibility = Visibility.Visible;
+            if (buttons is MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel)
             {
-                case MessageBoxButton.OK:
-                    msgBox.OkButton.Visibility = Visibility.Visible;
-                    break;
-                case MessageBoxButton.OKCancel:
-                    msgBox.OkButton.Visibility = Visibility.Visible;
-                    msgBox.CancelButton.Visibility = Visibility.Visible;
-                    break;
-                case MessageBoxButton.YesNo:
-                    msgBox.YesButton.Visibility = Visibility.Visible;
-                    msgBox.NoButton.Visibility = Visibility.Visible;
-                    break;
-                case MessageBoxButton.YesNoCancel:
-                    msgBox.YesButton.Visibility = Visibility.Visible;
-                    msgBox.NoButton.Visibility = Visibility.Visible;
-                    msgBox.CancelButton.Visibility = Visibility.Visible;
-                    break;
+                msgBox.YesButton.Visibility = Visibility.Visible;
+                msgBox.NoButton.Visibility = Visibility.Visible;
             }
+            if (buttons is MessageBoxButton.OKCancel or MessageBoxButton.YesNoCancel)
+                msgBox.CancelButton.Visibility = Visibility.Visible;
 
-            // Set icon
-            string iconPath = "";
-            switch (icon)
+            msgBox.MessageIcon.Text = icon switch
             {
-                case MessageBoxImage.Warning:
-                    iconPath = "pack://application:,,,/Images/warning.png";
-                    break;
-                case MessageBoxImage.Question:
-                    iconPath = "pack://application:,,,/Images/question.png";
-                    break;
-                case MessageBoxImage.Information:
-                    iconPath = "pack://application:,,,/Images/info.png";
-                    break;
-                case MessageBoxImage.Error:
-                    iconPath = "pack://application:,,,/Images/error.png";
-                    break;
-            }
-
-            if (!string.IsNullOrEmpty(iconPath))
-            {
-                try
-                {
-                    msgBox.MessageIcon.Source = new BitmapImage(new System.Uri(iconPath));
-                    msgBox.MessageIcon.Visibility = Visibility.Visible;
-                }
-                catch
-                {
-                    msgBox.MessageIcon.Visibility = Visibility.Collapsed;
-                }
-            }
-            else
-            {
+                MessageBoxImage.Warning => "\uE7BA",
+                MessageBoxImage.Question => "\uE897",
+                MessageBoxImage.Information => "\uE946",
+                MessageBoxImage.Error => "\uEA39",
+                _ => string.Empty
+            };
+            if (msgBox.MessageIcon.Text.Length == 0)
                 msgBox.MessageIcon.Visibility = Visibility.Collapsed;
+
+            // The native update prompt originally focused Yes and accepted the Y/N shortcuts.
+            if (focusYes)
+            {
+                msgBox.Loaded += (_, _) => msgBox.YesButton.Focus();
+                msgBox.YesButton.Content = new System.Windows.Controls.AccessText { Text = "_Yes" };
+                msgBox.NoButton.Content = new System.Windows.Controls.AccessText { Text = "_No" };
             }
 
             msgBox.ShowDialog();
             return msgBox._result;
         }
 
-        private void OnYesClick(object sender, RoutedEventArgs e)
+        private void OnResultClick(object sender, RoutedEventArgs e)
         {
-            _result = MessageBoxResult.Yes;
-            Close();
-        }
-
-        private void OnNoClick(object sender, RoutedEventArgs e)
-        {
-            _result = MessageBoxResult.No;
-            Close();
-        }
-
-        private void OnOkClick(object sender, RoutedEventArgs e)
-        {
-            _result = MessageBoxResult.OK;
-            Close();
-        }
-
-        private void OnCancelClick(object sender, RoutedEventArgs e)
-        {
-            _result = MessageBoxResult.Cancel;
+            _result = (MessageBoxResult)((FrameworkElement)sender).Tag;
             Close();
         }
     }
-} 
+}

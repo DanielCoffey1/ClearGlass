@@ -1,0 +1,69 @@
+name: Publish ClearGlass 2.1.6
+on:
+  push:
+    tags: [v2.1.6]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.428
+      - name: Verify and build the app
+        shell: powershell
+        run: |
+          Set-Content global.json '{"sdk":{"version":"6.0.428"}}' -Encoding ascii
+          & .\Tests\FullRunAudit.ps1
+          & .\Tests\OptimizationPreview.ps1
+          & .\Tests\OptimizationWarnings.ps1
+          & .\Tests\NeverNotify.ps1
+          dotnet publish ClearGlass.csproj -c Release -r win-x64 --self-contained true
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          $dir = 'bin\Release\net6.0-windows\win-x64\publish'
+          if ((Get-Item "$dir\ClearGlass.exe").VersionInfo.FileVersion -ne '2.1.6.0') { throw 'Incorrect version' }
+          if (!(Test-Path "$dir\Scripts\OptimizeWindows.ps1")) { throw 'Missing optimizer' }
+          foreach ($test in 'SelfUninstall','AppLists') {
+            pwsh -NoProfile -File ".\Tests\$test.ps1" -AssemblyPath "$dir\ClearGlass.dll"
+            if ($LASTEXITCODE) { throw "Failed test $test" }
+          }
+      - name: Build the installer and test it on this isolated runner
+        shell: powershell
+        run: |
+          $out = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\dist"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/O$out" ClearGlassInstaller.iss
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+          Set-Location $out
+          $ver = (Get-Item .\ClearGlassSetup.exe).VersionInfo
+          $numeric = ($ver.FileMajorPart,$ver.FileMinorPart,$ver.FileBuildPart,$ver.FilePrivatePart) -join '.'
+          if ($numeric -ne '2.1.6.0') { throw "Incorrect installer version $numeric" }
+          $dest = "$env:RUNNER_TEMP\TestInstall"
+          $install = Start-Process .\ClearGlassSetup.exe -WindowStyle Hidden -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /DIR=`"$dest`"" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'Installer test failed' }
+          $publish = "$env:GITHUB_WORKSPACE\bin\Release\net6.0-windows\win-x64\publish"
+          foreach ($file in Get-ChildItem -LiteralPath $publish -File -Recurse) {
+            $relative = $file.FullName.Substring($publish.Length + 1)
+            if ((Get-FileHash -LiteralPath "$dest\$relative").Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+              throw "Installed file mismatch: $relative"
+            }
+          }
+          (Get-FileHash ClearGlassSetup.exe).Hash | Set-Content ClearGlassSetup.exe.sha256 -Encoding ascii
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          @'
+          - Fixed a freeze after applying the wallpaper that could prevent TranslucentTB setup. ClearGlass now continues if a Windows theme notification takes longer than three seconds.
+          - **Clear Glass Theme** and **Run Clear Glass** now set the accent color to **Automatic** and the Start menu size to **Small** on supported Windows 11 builds. The light/dark toggle leaves both preferences alone.
+          - Refreshed the dark glass interface with consistent spacing, blue accents, and matching buttons and dialogs. App selections are preserved when filtering the lists.
+
+          Download **ClearGlassSetup.exe** for 64-bit Windows. Choose **Clear Glass Theme** to apply the appearance changes and set up TranslucentTB without running system optimization or removing apps.
+
+          **Before a full run**, review **Set UAC to Never notify**. This option is selected by default. Uncheck it to keep your current User Account Control setting.
+          '@ | Set-Content release.md -Encoding utf8
+          gh release create "$env:GITHUB_REF_NAME" "$env:RUNNER_TEMP\dist\ClearGlassSetup.exe" "$env:RUNNER_TEMP\dist\ClearGlassSetup.exe.sha256" --verify-tag --latest --title "ClearGlass $env:GITHUB_REF_NAME" --notes-file release.md

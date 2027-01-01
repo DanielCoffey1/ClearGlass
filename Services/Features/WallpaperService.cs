@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,7 +16,6 @@ namespace ClearGlass.Services.Features
     internal class WallpaperService
     {
         private const int MaxRetries = 3;
-        private const string WallpaperRegistryPath = @"Control Panel\Desktop";
         private readonly LoggingService _log;
 
         private readonly string _windowsWallpaperPath = Path.Combine(
@@ -36,8 +34,8 @@ namespace ClearGlass.Services.Features
         {
             try
             {
-                RegistryHelper.SetValue(WallpaperRegistryPath, "WallpaperStyle", "10", RegistryValueKind.String);
-                RegistryHelper.SetValue(WallpaperRegistryPath, "TileWallpaper", "0", RegistryValueKind.String);
+                RegistryHelper.SetValue(RegistryHelper.DesktopPath, "WallpaperStyle", "10", RegistryValueKind.String);
+                RegistryHelper.SetValue(RegistryHelper.DesktopPath, "TileWallpaper", "0", RegistryValueKind.String);
             }
             catch (Exception ex)
             {
@@ -69,7 +67,7 @@ namespace ClearGlass.Services.Features
         {
             try
             {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(WallpaperRegistryPath);
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegistryHelper.DesktopPath);
                 return key?.GetValue("WallPaper") as string;
             }
             catch
@@ -148,7 +146,7 @@ namespace ClearGlass.Services.Features
                     // Set wallpaper style
                     _log.LogDetail("Setting wallpaper style (Fill mode)...");
                     SetWallpaperStyle();
-                    _log.LogRegistry("SET", "Control Panel\\Desktop", "WallpaperStyle", "10 (Fill)");
+                    _log.LogRegistry("SET", RegistryHelper.DesktopPath, "WallpaperStyle", "10 (Fill)");
 
                     // Apply wallpaper image
                     _log.LogDetail("Applying wallpaper via SystemParametersInfo...");

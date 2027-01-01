@@ -8,7 +8,6 @@ using System;
 using System.Windows.Threading;
 using System.Net.Http;
 using System.IO;
-using System.Security.Cryptography;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Diagnostics;
@@ -16,9 +15,9 @@ using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using ClearGlass.Models;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Reflection;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace ClearGlass
 {
@@ -34,16 +33,6 @@ namespace ClearGlass
         private bool _isThemeChanging = false;
         private readonly string _wallpaperPath;
         private readonly string _toolsDirectory;
-        private Storyboard _showAddonsOverlay = null!;
-        private Storyboard _hideAddonsOverlay = null!;
-        private Storyboard _showOptimizationOverlay = null!;
-        private Storyboard _hideOptimizationOverlay = null!;
-        private Storyboard _showKeepAppsOverlay = null!;
-        private Storyboard _hideKeepAppsOverlay = null!;
-        private Storyboard _showTweaksOverlay = null!;
-        private Storyboard _hideTweaksOverlay = null!;
-        private Storyboard _showRemoveAppsOverlay = null!;
-        private Storyboard _hideRemoveAppsOverlay = null!;
         private ObservableCollection<WindowsApp>? _installedApps;
         private readonly ObservableCollection<InstalledApp> _installedAppsCollection = new();
         private List<InstalledApp> _originalAppsList = new();
@@ -96,30 +85,6 @@ namespace ClearGlass
                     this.DragMove();
             };
 
-            // Initialize storyboards
-            _showAddonsOverlay = (Storyboard)FindResource("ShowAddonsOverlay");
-            _hideAddonsOverlay = (Storyboard)FindResource("HideAddonsOverlay");
-            _showOptimizationOverlay = (Storyboard)FindResource("ShowOptimizationOverlay");
-            _hideOptimizationOverlay = (Storyboard)FindResource("HideOptimizationOverlay");
-            _showKeepAppsOverlay = (Storyboard)FindResource("ShowKeepAppsOverlay");
-            _hideKeepAppsOverlay = (Storyboard)FindResource("HideKeepAppsOverlay");
-            _showTweaksOverlay = (Storyboard)FindResource("ShowTweaksOverlay");
-            _hideTweaksOverlay = (Storyboard)FindResource("HideTweaksOverlay");
-            _showRemoveAppsOverlay = (Storyboard)FindResource("ShowRemoveAppsOverlay");
-            _hideRemoveAppsOverlay = (Storyboard)FindResource("HideRemoveAppsOverlay");
-            
-            // Ensure overlays are hidden initially
-            AddonsOverlay.Opacity = 0;
-            AddonsOverlay.Margin = new Thickness(0, 600, 0, -600);
-            OptimizationOverlay.Opacity = 0;
-            OptimizationOverlay.Margin = new Thickness(0, 600, 0, -600);
-            KeepAppsOverlay.Opacity = 0;
-            KeepAppsOverlay.Margin = new Thickness(0, 600, 0, -600);
-            TweaksOverlay.Opacity = 0;
-            TweaksOverlay.Margin = new Thickness(0, 600, 0, -600);
-            RemoveAppsOverlay.Opacity = 0;
-            RemoveAppsOverlay.Margin = new Thickness(0, 600, 0, -600);
-
             // Set the ItemsSource for the InstalledAppsList
             InstalledAppsList.ItemsSource = _installedAppsCollection;
 
@@ -166,75 +131,36 @@ namespace ClearGlass
             ThemeToggle.IsChecked = _themeService.IsDarkMode;
         }
 
-        private async void OnTaskbarAlignmentToggle(object sender, RoutedEventArgs e)
-        {
-            TaskbarAlignmentToggle.IsEnabled = false;
-            try
-            {
-                bool centered = TaskbarAlignmentToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isTaskbarCentered: centered);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Taskbar alignment toggle error: {ex.Message}");
-            }
-            finally
-            {
-                TaskbarAlignmentToggle.IsEnabled = true;
-            }
-        }
+        private async void OnTaskbarAlignmentToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(TaskbarAlignmentToggle, "Taskbar alignment",
+                value => _themeService.ApplyTaskbarSettingAsync(isTaskbarCentered: value));
 
-        private async void OnTaskViewToggle(object sender, RoutedEventArgs e)
-        {
-            TaskViewToggle.IsEnabled = false;
-            try
-            {
-                bool enabled = TaskViewToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isTaskViewEnabled: enabled);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Task view toggle error: {ex.Message}");
-            }
-            finally
-            {
-                TaskViewToggle.IsEnabled = true;
-            }
-        }
+        private async void OnTaskViewToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(TaskViewToggle, "Task view",
+                value => _themeService.ApplyTaskbarSettingAsync(isTaskViewEnabled: value));
 
-        private async void OnSearchToggle(object sender, RoutedEventArgs e)
-        {
-            SearchToggle.IsEnabled = false;
-            try
-            {
-                bool visible = SearchToggle.IsChecked ?? false;
-                await _themeService.ApplyTaskbarSettingAsync(isSearchVisible: visible);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Search toggle error: {ex.Message}");
-            }
-            finally
-            {
-                SearchToggle.IsEnabled = true;
-            }
-        }
+        private async void OnSearchToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(SearchToggle, "Search",
+                value => _themeService.ApplyTaskbarSettingAsync(isSearchVisible: value));
 
-        private async void OnDesktopIconsToggle(object sender, RoutedEventArgs e)
+        private async void OnDesktopIconsToggle(object sender, RoutedEventArgs e) =>
+            await ApplyToggle(DesktopIconsToggle, "Desktop icons",
+                value => _themeService.ApplyDesktopIconsAsync(value));
+
+        private static async Task ApplyToggle(ToggleButton toggle, string name, Func<bool, Task> apply)
         {
-            DesktopIconsToggle.IsEnabled = false;
+            toggle.IsEnabled = false;
             try
             {
-                bool visible = DesktopIconsToggle.IsChecked ?? false;
-                await _themeService.ApplyDesktopIconsAsync(visible);
+                await apply(toggle.IsChecked == true);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Desktop icons toggle error: {ex.Message}");
+                Debug.WriteLine($"{name} toggle error: {ex.Message}");
             }
             finally
             {
-                DesktopIconsToggle.IsEnabled = true;
+                toggle.IsEnabled = true;
             }
         }
 
@@ -286,67 +212,24 @@ namespace ClearGlass
             }
         }
 
-        private async Task EnsureWallpaperAsync()
+        private ThemeSettings ClearGlassSettings(bool refreshExplorer) => new()
         {
-            const int maxRetries = 3;
-            const int retryDelayMs = 1000;
-            Exception? lastException = null;
+            IsDarkMode = true,
+            RefreshExplorer = refreshExplorer,
+            IsTaskbarCentered = false,
+            IsTaskViewEnabled = false,
+            IsSearchVisible = false,
+            AreDesktopIconsVisible = false,
+            WallpaperPath = _wallpaperPath
+        };
 
-            for (int attempt = 1; attempt <= maxRetries; attempt++)
-            {
-                try
-                {
-                    // Ensure the wallpaper file exists
-                    if (!File.Exists(_wallpaperPath))
-                    {
-                        ExtractWallpaperFromResources();
-                        await Task.Delay(200); // Short delay after extraction
-                    }
-
-                    // Double-check the file exists after potential extraction
-                    if (!File.Exists(_wallpaperPath))
-                    {
-                        throw new FileNotFoundException("Wallpaper file not found even after extraction attempt");
-                    }
-
-                    // Set the wallpaper
-                    _themeService.SetWallpaper(_wallpaperPath);
-                    
-                    // Verify the wallpaper was set by checking the registry
-                    using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
-                    {
-                        string? currentWallpaper = key?.GetValue("WallPaper") as string;
-                        if (string.IsNullOrEmpty(currentWallpaper) || !currentWallpaper.Equals(_wallpaperPath, StringComparison.OrdinalIgnoreCase))
-                        {
-                            throw new Exception("Wallpaper verification failed - registry value not updated");
-                        }
-                    }
-
-                    // If we get here, wallpaper was successfully set
-                    Debug.WriteLine($"Wallpaper successfully set on attempt {attempt}");
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    lastException = ex;
-                    Debug.WriteLine($"Attempt {attempt} failed: {ex.Message}");
-                    
-                    if (attempt < maxRetries)
-                    {
-                        await Task.Delay(retryDelayMs * attempt); // Exponential backoff
-                        Debug.WriteLine($"Retrying wallpaper set... (Attempt {attempt + 1}/{maxRetries})");
-                    }
-                }
-            }
-
-            // If we get here, all attempts failed
-            CustomMessageBox.Show(
-                $"Failed to set wallpaper after {maxRetries} attempts: {lastException?.Message}\n\n" +
-                "You can try manually setting the wallpaper from:\n" +
-                _wallpaperPath,
-                "Wallpaper Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+        private void ShowAppliedSettings(ThemeSettings settings)
+        {
+            ThemeToggle.IsChecked = settings.IsDarkMode;
+            TaskbarAlignmentToggle.IsChecked = settings.IsTaskbarCentered;
+            TaskViewToggle.IsChecked = settings.IsTaskViewEnabled;
+            SearchToggle.IsChecked = settings.IsSearchVisible;
+            DesktopIconsToggle.IsChecked = settings.AreDesktopIconsVisible;
         }
 
         private async void OnClearGlassThemeClick(object sender, RoutedEventArgs e)
@@ -363,16 +246,7 @@ namespace ClearGlass
                 // Create cancellation token with 2 minute timeout
                 cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 
-                // Prepare the theme settings
-                var settings = new ThemeSettings
-                {
-                    IsDarkMode = true,
-                    IsTaskbarCentered = false,
-                    IsTaskViewEnabled = false,
-                    IsSearchVisible = false,
-                    AreDesktopIconsVisible = false,
-                    WallpaperPath = _wallpaperPath
-                };
+                var settings = ClearGlassSettings(refreshExplorer: false);
 
                 // Ensure wallpaper file exists
                 if (!File.Exists(_wallpaperPath))
@@ -391,14 +265,7 @@ namespace ClearGlass
                 var result = await _themeService.ApplySettingsReliableAsync(settings, progress, cts.Token);
 
                 // Update UI toggles to reflect the applied settings
-                Dispatcher.Invoke(() =>
-                {
-                    ThemeToggle.IsChecked = true;
-                    TaskbarAlignmentToggle.IsChecked = false;
-                    TaskViewToggle.IsChecked = false;
-                    SearchToggle.IsChecked = false;
-                    DesktopIconsToggle.IsChecked = false;
-                });
+                ShowAppliedSettings(settings);
 
                 // Explorer has settled. Apply transparency even if another theme setting failed.
                 ClearGlassThemeButton.Content = "Setting up TranslucentTB...";
@@ -474,6 +341,20 @@ namespace ClearGlass
         private static void ShowOptimizationWarning() =>
             CustomMessageBox.Show(OptimizationService.PartialFailure, "Optimization incomplete",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        private static MessageBoxResult ShowCopilotWarning() =>
+            CustomMessageBox.Show(
+                "Windows Copilot+ PC Warning\n\n" +
+                "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
+                "1. Right-click the taskbar → Task Manager\n" +
+                "2. Search for 'wsaifabricsvc' \n" +
+                "3. Right-click it → End Task\n" +
+                "4. Click 'Shut down' on the Windows warning popup\n" +
+                "5. Return here and click OK\n\n" +
+                "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
+                "Windows Copilot+ PC Warning",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Information);
 
         private static string OptimizationNotice(bool restore, bool cleanup) =>
             "OneDrive will be uninstalled and syncing disabled. Finish syncing and download any online-only files you need first.\n\n" +
@@ -622,289 +503,48 @@ namespace ClearGlass
             }
         }
 
-
-        private async Task ApplyAllTweaks()
+        private void Transition(Border panel, bool show)
         {
-            try
+            var slide = new System.Windows.Media.TranslateTransform();
+            panel.RenderTransform = slide;
+            panel.Visibility = Visibility.Visible;
+
+            var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn };
+            var fade = new DoubleAnimation(show ? 0 : 1, show ? 1 : 0, TimeSpan.FromMilliseconds(300))
             {
-                // Show progress message
-                CustomMessageBox.Show(
-                    "Applying system tweaks...\n\n" +
-                    "This may take a few moments. Please wait.",
-                    "Applying Tweaks",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
-                // Apply all tweaks in sequence
-                await _optimizationService.RemoveOneDrive();
-                await DisableSearchSuggestions();
-                await DisablePrivacyPermissions();
-                await EnableEndTask();
-                await SetThisPCDefault();
-                await RestoreClassicMenu();
-
-                CustomMessageBox.Show(
-                    "All system tweaks have been applied successfully!",
-                    "Tweaks Applied",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            catch (Exception ex)
+                EasingFunction = ease
+            };
+            var move = new DoubleAnimation(show ? ActualHeight : 0, show ? 0 : ActualHeight,
+                TimeSpan.FromMilliseconds(panel == RemoveAppsOverlay ? 300 : 400))
             {
-                CustomMessageBox.Show(
-                    $"Error applying tweaks: {ex.Message}\n\n" +
-                    "The main Clear Glass functions will continue.",
-                    "Tweak Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
-        }
-
-        private async Task DisableSearchSuggestions()
-        {
-            try
+                EasingFunction = ease
+            };
+            if (!show)
             {
-                string script = @"
-                    Write-Host 'Disabling search suggestions...'
-                    
-                    # Disable web search in Windows Search
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'BingSearchEnabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'CortanaConsent' -Value 0 -Type DWord -Force
-                    
-                    # Disable search suggestions
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'SearchboxTaskbarMode' -Value 1 -Type DWord -Force
-                    
-                    # Disable web results in search
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'AllowSearchToUseLocation' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Search' -Name 'AllowCortana' -Value 0 -Type DWord -Force
-                    
-                    Write-Host 'Search suggestions have been disabled successfully!'
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "ClearGlassDisableSearch.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
+                move.Completed += (_, _) =>
                 {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = false,
-                    RedirectStandardOutput = false
+                    if (panel.RenderTransform == slide)
+                        panel.Visibility = Visibility.Collapsed;
                 };
-
-                using (var process = Process.Start(startInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                    }
-                }
-
-                // Clean up
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
             }
-            catch (Exception) { } // Continue if search suggestions disable fails
-        }
 
-        private async Task DisablePrivacyPermissions()
-        {
-            try
-            {
-                string script = @"
-                    # Disable advertising ID
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo' -Name 'Enabled' -Value 0 -Type DWord -Force
-                    
-                    # Disable language list access
-                    Set-ItemProperty -Path 'HKCU:\Control Panel\International\User Profile' -Name 'HttpAcceptLanguageOptOut' -Value 1 -Type DWord -Force
-                    
-                    # Disable app launch tracking
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'Start_TrackProgs' -Value 0 -Type DWord -Force
-                    
-                    # Disable suggested content in settings
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338393Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-353694Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338389Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-310093Enabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SystemPaneSuggestionsEnabled' -Value 0 -Type DWord -Force
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'ShowSyncProviderNotifications' -Value 0 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "DisablePrivacyPermissions.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = false
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process != null)
-                {
-                    await process.WaitForExitAsync();
-                }
-
-                // Clean up
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { } // Continue if privacy permissions disable fails
-        }
-
-        private async Task EnableEndTask()
-        {
-            try
-            {
-                string script = @"
-                    # Enable End Task in Settings
-                    if (!(Test-Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings')) {
-                        New-Item -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Force
-                    }
-                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Name 'TaskbarEndTask' -Value 1 -Type DWord -Force
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "EnableEndTask.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = false
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process != null)
-                {
-                    await process.WaitForExitAsync();
-                }
-
-                // Clean up
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { } // Continue if end task enable fails
-        }
-
-        private async Task SetThisPCDefault()
-        {
-            try
-            {
-                string script = @"
-                    # Remove Home and Gallery from File Explorer
-                    if (!(Test-Path 'HKCU:\Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}')) {
-                        New-Item -Path 'HKCU:\Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}' -Force
-                    }
-                    Set-ItemProperty -Path 'HKCU:\Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}' -Name 'System.IsPinnedToNameSpaceTree' -Value 0 -Type DWord -Force
-
-                    # Disable Gallery View
-                    if (!(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced')) {
-                        New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force
-                    }
-                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'LaunchTo' -Value 1 -Type DWord -Force
-
-                    # Restart Explorer to apply changes
-                    Stop-Process -Name explorer -Force
-                    Start-Process explorer
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "SetThisPCDefault.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = false
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process != null)
-                {
-                    await process.WaitForExitAsync();
-                }
-
-                // Clean up
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { } // Continue if set this PC default fails
-        }
-
-        private async Task RestoreClassicMenu()
-        {
-            try
-            {
-                string script = @"
-                    # Restore classic context menu
-                    if (!(Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32')) {
-                        New-Item -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Force | Out-Null
-                    }
-                    Set-ItemProperty -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Name '(Default)' -Value '' -Type String -Force
-
-                    # Restart Explorer to apply changes
-                    Stop-Process -Name explorer -Force
-                    Start-Process explorer
-                ";
-
-                string scriptPath = Path.Combine(Path.GetTempPath(), "RestoreClassicMenu.ps1");
-                await File.WriteAllTextAsync(scriptPath, script);
-
-                var startInfo = new ProcessStartInfo()
-                {
-                    FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = false
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process != null)
-                {
-                    await process.WaitForExitAsync();
-                }
-
-                // Clean up
-                if (File.Exists(scriptPath))
-                {
-                    File.Delete(scriptPath);
-                }
-            }
-            catch (Exception) { } // Continue if restore classic menu fails
+            panel.BeginAnimation(OpacityProperty, fade);
+            slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, move);
         }
 
         private void OnWindowsOptimizationClick(object sender, RoutedEventArgs e)
         {
-            OptimizationOverlay.Visibility = Visibility.Visible;
-            _showOptimizationOverlay.Begin(this);
+            Transition(OptimizationOverlay, show: true);
         }
 
-        private void OnCloseOptimizationClick(object sender, RoutedEventArgs e)
+        private void OnCloseOptimizationClick(object sender, RoutedEventArgs e) =>
+            Transition(OptimizationOverlay, show: false);
+
+        private async Task<bool> OptimizeWithOptionalRestorePoint(bool restore, bool cleanup)
         {
-            _hideOptimizationOverlay.Begin(this, isControllable: false);
-            _hideOptimizationOverlay.Completed += (s, _) =>
-            {
-                OptimizationOverlay.Visibility = Visibility.Collapsed;
-            };
+            if (restore)
+                await _optimizationService.CreateRestorePoint();
+            return await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
         }
 
         private async void OnTweakSettingsClick(object sender, RoutedEventArgs e)
@@ -922,9 +562,7 @@ namespace ClearGlass
             {
                 try
                 {
-                    if (restore)
-                        await _optimizationService.CreateRestorePoint();
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
+                    bool optimized = await OptimizeWithOptionalRestorePoint(restore, cleanup);
                     if (!optimized)
                     {
                         ShowOptimizationWarning();
@@ -977,30 +615,12 @@ namespace ClearGlass
 
             if (result == MessageBoxResult.Yes)
             {
-                // Show Copilot+ PC warning
-                var copilotWarning = CustomMessageBox.Show(
-                    "Windows Copilot+ PC Warning\n\n" +
-                    "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
-                    "1. Right-click the taskbar → Task Manager\n" +
-                    "2. Search for 'wsaifabricsvc' \n" +
-                    "3. Right-click it → End Task\n" +
-                    "4. Click 'Shut down' on the Windows warning popup\n" +
-                    "5. Return here and click OK\n\n" +
-                    "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
-                    "Windows Copilot+ PC Warning",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
-
-                if (copilotWarning == MessageBoxResult.Cancel)
+                if (ShowCopilotWarning() == MessageBoxResult.Cancel)
                     return;
 
                 try
                 {
-                    if (restore)
-                        await _optimizationService.CreateRestorePoint();
-
-                    // Run Windows settings optimization
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
+                    bool optimized = await OptimizeWithOptionalRestorePoint(restore, cleanup);
                     
                     // Run Windows AI components removal
                     await _optimizationService.RemoveWindowsAIOnly();
@@ -1041,17 +661,11 @@ namespace ClearGlass
 
         private void OnRecommendedAddonsClick(object sender, RoutedEventArgs e)
         {
-            _showAddonsOverlay.Begin();
+            Transition(AddonsOverlay, show: true);
         }
 
-        private void OnCloseAddonsClick(object sender, RoutedEventArgs e)
-        {
-            _hideAddonsOverlay.Begin(this, isControllable: false);
-            _hideAddonsOverlay.Completed += (s, _) =>
-            {
-                AddonsOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseAddonsClick(object sender, RoutedEventArgs e) =>
+            Transition(AddonsOverlay, show: false);
 
         private void OnCloseButtonClick(object sender, RoutedEventArgs e)
         {
@@ -1144,26 +758,15 @@ namespace ClearGlass
                 // Disable the button during operation
                 KeepAppsButton.IsEnabled = false;
 
-                // Load installed apps if not already loaded
-                if (_installedApps == null)
-                {
-                    var loadedApps = await _bloatwareService.GetInstalledApps();
-                    var sortedApps = loadedApps.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
-                    _installedApps = new ObservableCollection<WindowsApp>(sortedApps);
-                    AppsListView.ItemsSource = _installedApps;
-                    _originalKeepAppsList = sortedApps;
-                }
-                else
-                {
-                    var sortedApps = _originalKeepAppsList.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
-                    _installedApps = new ObservableCollection<WindowsApp>(sortedApps);
-                    AppsListView.ItemsSource = _installedApps;
-                    _originalKeepAppsList = sortedApps;
-                }
+                IEnumerable<WindowsApp> apps = _installedApps == null
+                    ? await _bloatwareService.GetInstalledApps()
+                    : _originalKeepAppsList;
+                _originalKeepAppsList = apps.OrderBy(app => app.DisplayName ?? app.Name).ToList();
+                _installedApps = new ObservableCollection<WindowsApp>(_originalKeepAppsList);
+                AppsListView.ItemsSource = _installedApps;
 
                 // Show the overlay
-                KeepAppsOverlay.Visibility = Visibility.Visible;
-                _showKeepAppsOverlay.Begin();
+                Transition(KeepAppsOverlay, show: true);
             }
             catch (Exception ex)
             {
@@ -1179,14 +782,8 @@ namespace ClearGlass
             }
         }
 
-        private void OnCloseKeepAppsClick(object sender, RoutedEventArgs e)
-        {
-            _hideKeepAppsOverlay.Begin(this, isControllable: false);
-            _hideKeepAppsOverlay.Completed += (s, _) =>
-            {
-                KeepAppsOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseKeepAppsClick(object sender, RoutedEventArgs e) =>
+            Transition(KeepAppsOverlay, show: false);
 
         private void OnApplyKeepAppsClick(object sender, RoutedEventArgs e)
         {
@@ -1268,18 +865,11 @@ namespace ClearGlass
 
         private void OnTweaksClick(object sender, RoutedEventArgs e)
         {
-            TweaksOverlay.Visibility = Visibility.Visible;
-            _showTweaksOverlay.Begin();
+            Transition(TweaksOverlay, show: true);
         }
 
-        private void OnCloseTweaksClick(object sender, RoutedEventArgs e)
-        {
-            _hideTweaksOverlay.Begin(this, isControllable: false);
-            _hideTweaksOverlay.Completed += (s, _) =>
-            {
-                TweaksOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseTweaksClick(object sender, RoutedEventArgs e) =>
+            Transition(TweaksOverlay, show: false);
 
         private void OnOpenSettingsClick(object sender, RoutedEventArgs e)
         {
@@ -1297,43 +887,6 @@ namespace ClearGlass
                 FileName = "control.exe",
                 UseShellExecute = true
             });
-        }
-
-        private void OnOpenImageBackupClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "control.exe",
-                    Arguments = "/name Microsoft.BackupAndRestore",
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show(
-                    $"Failed to open Backup and Restore: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-            }
-        }
-
-        private void OnOpenRegistryClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "regedit.exe",
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show($"Failed to open Registry Editor: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
         }
 
         private void OnOpenUserAccountsClick(object sender, RoutedEventArgs e)
@@ -1391,31 +944,21 @@ namespace ClearGlass
             }
         }
 
-        private async Task<string> GetLibreWolfDownloadUrl()
+        private record Addon(string PackageId, string Name);
+        private static readonly Addon LibreWolf = new("LibreWolf.LibreWolf", "LibreWolf");
+        private static readonly Addon Brave = new("Brave.Brave", "Brave Browser");
+        private static readonly Addon Revo = new("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro");
+
+        private async Task EnsureWinget(Button button)
         {
-            using (var client = new HttpClient())
-            {
-                client.DefaultRequestHeaders.Add("User-Agent", "ClearGlass");
-                
-                // Get the latest release from GitHub
-                var response = await client.GetAsync("https://api.github.com/repos/librewolf-community/browser-windows/releases/latest");
-                response.EnsureSuccessStatusCode();
-                var jsonResponse = await response.Content.ReadAsStringAsync();
-                
-                // Find the Windows installer asset
-                var startIndex = jsonResponse.IndexOf("browser_download_url") + "browser_download_url".Length + 3;
-                var endIndex = jsonResponse.IndexOf(".exe", startIndex) + 4;
-                if (startIndex <= "browser_download_url".Length + 3 || endIndex <= 4)
-                {
-                    throw new Exception("Could not find LibreWolf download URL in the release information.");
-                }
-                var downloadUrl = jsonResponse.Substring(startIndex, endIndex - startIndex);
-                return downloadUrl;
-            }
+            if (await _wingetService.IsWingetInstalled()) return;
+            button.Content = "Installing Winget...";
+            await _wingetService.InstallWinget();
         }
 
-        private async Task InstallAppWithWinget(string packageId, string appName, Button? button = null)
+        private static async Task InstallAppWithWinget(Addon addon, Button button)
         {
+            var (packageId, appName) = addon;
             // First check if the app is installed
             var checkInfo = new ProcessStartInfo
             {
@@ -1440,210 +983,55 @@ namespace ClearGlass
             }
             catch { } // Ignore errors in check, proceed with install/upgrade
 
-            if (isInstalled)
+            button.Content = isInstalled ? $"Checking for {appName} updates..." : $"Installing {appName}...";
+            var command = isInstalled ? "upgrade" : "install";
+            using var installer = Process.Start(new ProcessStartInfo
             {
-                if (button != null)
-                {
-                    button.Content = $"Checking for {appName} updates...";
-                }
+                FileName = "winget",
+                Arguments = $"{command} {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            if (installer == null) return;
 
-                // Try to upgrade if installed
-                var upgradeInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"upgrade {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                };
+            await installer.WaitForExitAsync();
+            if (installer.ExitCode == 0 || (isInstalled && installer.ExitCode == -1978335189)) return;
 
-                using (var process = Process.Start(upgradeInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        // Exit code 0 means upgrade successful
-                        // Exit code -1978335189 means no upgrade available
-                        if (process.ExitCode != 0 && process.ExitCode != -1978335189)
-                        {
-                            throw new Exception($"Winget upgrade failed with exit code: {process.ExitCode}");
-                        }
-                    }
-                }
-            }
-            else
-            {
-                // Install if not present
-                if (button != null)
-                {
-                    button.Content = $"Installing {appName}...";
-                }
-
-                var installInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"install {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                };
-
-                using (var process = Process.Start(installInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        if (process.ExitCode != 0)
-                        {
-                            throw new Exception($"Winget installation failed with exit code: {process.ExitCode}");
-                        }
-                    }
-                }
-            }
+            string operation = isInstalled ? "upgrade" : "installation";
+            throw new Exception($"Winget {operation} failed with exit code: {installer.ExitCode}");
         }
 
-        private async void OnLibreWolfDownloadClick(object sender, RoutedEventArgs e)
+        private async void OnLibreWolfDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(LibreWolf, (Button)sender);
+
+        private async void OnRevoDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(Revo, (Button)sender);
+
+        private async void OnBraveDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(Brave, (Button)sender);
+
+        private async Task DownloadAddon(Addon addon, Button button)
         {
-            Button? button = null;
+            var label = button.Content;
             try
             {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
+                button.IsEnabled = false;
+                button.Content = "Checking installation...";
+                await EnsureWinget(button);
+                await InstallAppWithWinget(addon, button);
 
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update LibreWolf
-                await InstallAppWithWinget("LibreWolf.LibreWolf", "LibreWolf", button);
-
-                CustomMessageBox.Show(
-                    "LibreWolf has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                CustomMessageBox.Show($"{addon.Name} has been installed/updated successfully!",
+                    "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                CustomMessageBox.Show(
-                    $"Error installing LibreWolf: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                CustomMessageBox.Show($"Error installing {addon.Name}: {ex.Message}",
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
-            }
-        }
-
-        private async void OnRevoDownloadClick(object sender, RoutedEventArgs e)
-        {
-            Button? button = null;
-            try
-            {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
-
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update Revo Uninstaller
-                await InstallAppWithWinget("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro", button);
-
-                CustomMessageBox.Show(
-                    "Revo Uninstaller Pro has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show(
-                    $"Error installing Revo Uninstaller Pro: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-            }
-            finally
-            {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
-            }
-        }
-
-        private async void OnBraveDownloadClick(object sender, RoutedEventArgs e)
-        {
-            Button? button = null;
-            try
-            {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
-
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update Brave Browser
-                await InstallAppWithWinget("Brave.Brave", "Brave Browser", button);
-
-                CustomMessageBox.Show(
-                    "Brave Browser has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show(
-                    $"Error installing Brave Browser: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-            }
-            finally
-            {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
+                button.IsEnabled = true;
+                button.Content = label;
             }
         }
 
@@ -1663,49 +1051,23 @@ namespace ClearGlass
 
                 if (dialog.ShowDialog() == true)
                 {
-                    // Check and install winget if needed
-                    if (!await _wingetService.IsWingetInstalled())
-                    {
-                        DownloadBundleButton.Content = "Installing Winget...";
-                        await _wingetService.InstallWinget();
-                    }
+                    await EnsureWinget(DownloadBundleButton);
+                    var selected = new List<Addon>();
+                    if (dialog.Choice is BrowserChoice.Both or BrowserChoice.LibreWolf) selected.Add(LibreWolf);
+                    if (dialog.Choice is BrowserChoice.Both or BrowserChoice.Brave) selected.Add(Brave);
+                    selected.Add(Revo);
 
-                    // Install/Update selected apps, continue even if some fail
-                    List<string> failedApps = new List<string>();
-
-                    // Install browsers based on user choice
-                    if (dialog.Choice == BrowserChoice.Both || dialog.Choice == BrowserChoice.LibreWolf)
+                    var failedApps = new List<string>();
+                    foreach (var addon in selected)
                     {
                         try
                         {
-                            await InstallAppWithWinget("LibreWolf.LibreWolf", "LibreWolf", DownloadBundleButton);
+                            await InstallAppWithWinget(addon, DownloadBundleButton);
                         }
                         catch (Exception ex)
                         {
-                            failedApps.Add($"LibreWolf: {ex.Message}");
+                            failedApps.Add($"{addon.Name}: {ex.Message}");
                         }
-                    }
-
-                    if (dialog.Choice == BrowserChoice.Both || dialog.Choice == BrowserChoice.Brave)
-                    {
-                        try
-                        {
-                            await InstallAppWithWinget("Brave.Brave", "Brave Browser", DownloadBundleButton);
-                        }
-                        catch (Exception ex)
-                        {
-                            failedApps.Add($"Brave Browser: {ex.Message}");
-                        }
-                    }
-
-                    // Always install Revo Uninstaller
-                    try
-                    {
-                        await InstallAppWithWinget("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro", DownloadBundleButton);
-                    }
-                    catch (Exception ex)
-                    {
-                        failedApps.Add($"Revo Uninstaller Pro: {ex.Message}");
                     }
 
                     if (failedApps.Count > 0)
@@ -1823,16 +1185,11 @@ namespace ClearGlass
                 _installedAppsCollection.Clear();
                 _originalAppsList.Clear();
                 
-                var apps = await _wingetService.GetInstalledApps();
-                // Sort the apps alphabetically by name
-                var sortedApps = apps.OrderBy(app => app.Name).ToList();
-                foreach (var app in sortedApps)
-                {
+                _originalAppsList = await _wingetService.GetInstalledApps();
+                foreach (var app in _originalAppsList)
                     _installedAppsCollection.Add(app);
-                    _originalAppsList.Add(app);
-                }
 
-                _showRemoveAppsOverlay.Begin();
+                Transition(RemoveAppsOverlay, show: true);
             }
             catch (Exception ex)
             {
@@ -1848,10 +1205,8 @@ namespace ClearGlass
             }
         }
 
-        private void OnCloseRemoveAppsClick(object sender, RoutedEventArgs e)
-        {
-            _hideRemoveAppsOverlay.Begin();
-        }
+        private void OnCloseRemoveAppsClick(object sender, RoutedEventArgs e) =>
+            Transition(RemoveAppsOverlay, show: false);
 
         private async void OnUninstallAppsClick(object sender, RoutedEventArgs e)
         {
@@ -2016,6 +1371,31 @@ namespace ClearGlass
             }
         }
 
+        private static async Task RunStandaloneTweak(string fileName, string script, string success, string warning)
+        {
+            string path = Path.Combine(Path.GetTempPath(), fileName);
+            await File.WriteAllTextAsync(path, script);
+
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{path}\"",
+                UseShellExecute = true,
+                Verb = "runas",
+                CreateNoWindow = false
+            });
+            if (process != null)
+            {
+                await process.WaitForExitAsync();
+                if (process.ExitCode == 0)
+                    CustomMessageBox.Show(success, "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                else
+                    CustomMessageBox.Show(warning, "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            File.Delete(path);
+        }
+
         private async void OnDisablePrivacyPermissionsClick(object sender, RoutedEventArgs e)
         {
             try
@@ -2047,45 +1427,9 @@ namespace ClearGlass
                         Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'ShowSyncProviderNotifications' -Value 0 -Type DWord -Force
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "DisablePrivacyPermissions.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "Privacy settings have been updated successfully!",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Some privacy settings may not have been updated successfully. Please check Windows Settings for more information.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("DisablePrivacyPermissions.ps1", script,
+                        "Privacy settings have been updated successfully!",
+                        "Some privacy settings may not have been updated successfully. Please check Windows Settings for more information.");
                 }
             }
             catch (Exception ex)
@@ -2128,45 +1472,9 @@ namespace ClearGlass
                         Start-Process explorer
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "SetThisPCDefault.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "File Explorer has been set to show 'This PC' by default.\nExplorer has been restarted to apply the changes.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to set 'This PC' as default view. Please try again or check system permissions.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("SetThisPCDefault.ps1", script,
+                        "File Explorer has been set to show 'This PC' by default.\nExplorer has been restarted to apply the changes.",
+                        "Failed to set 'This PC' as default view. Please try again or check system permissions.");
                 }
             }
             catch (Exception ex)
@@ -2203,45 +1511,9 @@ namespace ClearGlass
                         Start-Process explorer
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "RestoreClassicMenu.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "Classic context menu has been restored.\nExplorer has been restarted to apply the changes.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to restore classic context menu. Please try again or check system permissions.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("RestoreClassicMenu.ps1", script,
+                        "Classic context menu has been restored.\nExplorer has been restarted to apply the changes.",
+                        "Failed to restore classic context menu. Please try again or check system permissions.");
                 }
             }
             catch (Exception ex)
@@ -2271,57 +1543,12 @@ namespace ClearGlass
 
                 if (result == MessageBoxResult.Yes)
                 {
-                    // Try using winget first
-                    if (await _wingetService.IsWingetInstalled())
-                    {
-                        try
-                        {
-                            // Show progress overlay
-                            ShowInstallProgress("Installing Xbox Game Bar", "Checking installation status...");
-
-                            await Task.Delay(500); // Brief delay so user sees the overlay
-
-                            UpdateInstallProgress("Downloading and installing...\nThis may take a minute.");
-
-                            await _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
-
-                            HideInstallProgress();
-
-                            CustomMessageBox.Show(
-                                "Xbox Game Bar has been successfully installed!\n\n" +
-                                "Press Win+G to open Game Bar.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                            return;
-                        }
-                        catch (Exception ex)
-                        {
-                            HideInstallProgress();
-                            Debug.WriteLine($"Winget install failed: {ex.Message}");
-                            // Fall through to Microsoft Store method
-                        }
-                    }
-
-                    // Fallback: Open Microsoft Store page
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
-                        UseShellExecute = true
-                    });
-
-                    CustomMessageBox.Show(
-                        "The Microsoft Store has been opened.\n\n" +
-                        "Click 'Get' or 'Install' to complete the installation.\n\n" +
-                        "After installation, press Win+G to open Game Bar.",
-                        "Microsoft Store Opened",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
+                    await InstallGameBar(afterCleanup: false);
                 }
             }
             catch (Exception ex)
             {
-                HideInstallProgress();
+                InstallProgressOverlay.Visibility = Visibility.Collapsed;
                 CustomMessageBox.Show(
                     $"Error reinstalling Xbox Game Bar: {ex.Message}\n\n" +
                     "You can manually install it from the Microsoft Store by searching for 'Xbox Game Bar'.",
@@ -2329,23 +1556,6 @@ namespace ClearGlass
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
-        }
-
-        private void ShowInstallProgress(string title, string status)
-        {
-            InstallProgressTitle.Text = title;
-            InstallProgressStatus.Text = status;
-            InstallProgressOverlay.Visibility = Visibility.Visible;
-        }
-
-        private void UpdateInstallProgress(string status)
-        {
-            InstallProgressStatus.Text = status;
-        }
-
-        private void HideInstallProgress()
-        {
-            InstallProgressOverlay.Visibility = Visibility.Collapsed;
         }
 
         private async Task PromptForGameBarReinstall()
@@ -2363,91 +1573,84 @@ namespace ClearGlass
                 MessageBoxImage.Question);
 
             if (result == MessageBoxResult.Yes)
+                await InstallGameBar(afterCleanup: true);
+        }
+
+        private async Task InstallGameBar(bool afterCleanup)
+        {
+            const string downloading = "Downloading and installing...\nThis may take a minute.";
+            if (await _wingetService.IsWingetInstalled())
             {
-                // Try using winget with a timeout
-                if (await _wingetService.IsWingetInstalled())
+                try
                 {
-                    try
+                    InstallProgressTitle.Text = "Installing Xbox Game Bar";
+                    InstallProgressStatus.Text = afterCleanup ? downloading : "Checking installation status...";
+                    InstallProgressOverlay.Visibility = Visibility.Visible;
+                    if (!afterCleanup)
                     {
-                        ShowInstallProgress("Installing Xbox Game Bar", "Downloading and installing...\nThis may take a minute.");
-
-                        // Use a timeout to prevent hanging (3 minutes max)
-                        var installTask = _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
-                        var timeoutTask = Task.Delay(TimeSpan.FromMinutes(3));
-
-                        var completedTask = await Task.WhenAny(installTask, timeoutTask);
-
-                        if (completedTask == installTask)
-                        {
-                            await installTask; // Propagate any exceptions
-                            HideInstallProgress();
-
-                            CustomMessageBox.Show(
-                                "Xbox Game Bar has been successfully installed!\n\n" +
-                                "Press Win+G to open Game Bar.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                            return;
-                        }
-                        else
-                        {
-                            HideInstallProgress();
-                            Debug.WriteLine("Winget install timed out after 3 minutes");
-                            // Fall through to Microsoft Store method
-                        }
+                        await Task.Delay(500);
+                        InstallProgressStatus.Text = downloading;
                     }
-                    catch (Exception ex)
+
+                    var install = _wingetService.InstallApp("9NZKPSTSNW4P", "Xbox Game Bar", "msstore");
+                    if (afterCleanup && await Task.WhenAny(install, Task.Delay(TimeSpan.FromMinutes(3))) != install)
                     {
-                        HideInstallProgress();
-                        Debug.WriteLine($"Winget install failed: {ex.Message}");
-                        // Fall through to Microsoft Store method
+                        Debug.WriteLine("Winget install timed out after 3 minutes");
+                    }
+                    else
+                    {
+                        await install;
+                        InstallProgressOverlay.Visibility = Visibility.Collapsed;
+                        CustomMessageBox.Show(
+                            "Xbox Game Bar has been successfully installed!\n\nPress Win+G to open Game Bar.",
+                            "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
                     }
                 }
-
-                // Fallback: Open Microsoft Store page
-                Process.Start(new ProcessStartInfo
+                catch (Exception ex)
                 {
-                    FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
-                    UseShellExecute = true
-                });
-
-                CustomMessageBox.Show(
-                    "The Microsoft Store has been opened.\n\n" +
-                    "Click 'Get' or 'Install' to complete the installation.\n\n" +
-                    "After installation, press Win+G to open Game Bar.",
-                    "Microsoft Store Opened",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    Debug.WriteLine($"Winget install failed: {ex.Message}");
+                }
+                finally
+                {
+                    InstallProgressOverlay.Visibility = Visibility.Collapsed;
+                }
             }
-        }
 
-        private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e)
-        {
-            var searchText = AppSearchBox.Text.ToLower();
-
-            _installedAppsCollection.Clear();
-            var filteredApps = string.IsNullOrWhiteSpace(searchText)
-                ? _originalAppsList
-                : _originalAppsList.Where(app => app.Name.ToLower().Contains(searchText));
-                
-            foreach (var app in filteredApps)
+            // Fallback: Open Microsoft Store page
+            Process.Start(new ProcessStartInfo
             {
-                _installedAppsCollection.Add(app);
-            }
+                FileName = "ms-windows-store://pdp/?ProductId=9NZKPSTSNW4P",
+                UseShellExecute = true
+            });
+
+            CustomMessageBox.Show(
+                "The Microsoft Store has been opened.\n\n" +
+                "Click 'Get' or 'Install' to complete the installation.\n\n" +
+                "After installation, press Win+G to open Game Bar.",
+                "Microsoft Store Opened",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
+
+        private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e) =>
+            FilterApps(AppSearchBox.Text, _originalAppsList, _installedAppsCollection, app => app.Name);
 
         private void OnKeepAppsSearchTextChanged(object sender, TextChangedEventArgs e)
         {
-            var searchText = KeepAppsSearchBox.Text.ToLower();
-            if (_installedApps == null) return;
-            _installedApps.Clear();
-            var filteredApps = string.IsNullOrWhiteSpace(searchText)
-                ? _originalKeepAppsList
-                : _originalKeepAppsList.Where(app => (app.DisplayName ?? app.Name).ToLower().Contains(searchText));
-            foreach (var app in filteredApps.OrderBy(app => (app.DisplayName ?? app.Name)))
+            if (_installedApps != null)
+                FilterApps(KeepAppsSearchBox.Text, _originalKeepAppsList, _installedApps, app => app.DisplayName ?? app.Name);
+        }
+
+        // Keep the original, sorted instances so filtering never loses hidden selections.
+        private static void FilterApps<T>(string query, IEnumerable<T> apps, ObservableCollection<T> visible, Func<T, string> name)
+        {
+            string search = query.ToLower();
+            visible.Clear();
+            foreach (var app in apps)
             {
-                _installedApps.Add(app);
+                if (string.IsNullOrWhiteSpace(search) || name(app).ToLower().Contains(search))
+                    visible.Add(app);
             }
         }
 
@@ -2465,7 +1668,6 @@ namespace ClearGlass
                 if (File.Exists(path))
                     return path;
             }
-            // Optionally, check registry (not implemented here for brevity)
             return null;
         }
 
@@ -2476,11 +1678,11 @@ namespace ClearGlass
                 var (hasUpdate, latestVersion, downloadUrl) = await _updateService.CheckForUpdates();
                 if (!_running && hasUpdate && latestVersion != null && !string.IsNullOrWhiteSpace(downloadUrl))
                 {
-                    var result = MessageBox.Show(
+                    var result = CustomMessageBox.Show(
                         $"A new version of Clear Glass ({latestVersion}) is available. Would you like to update now?",
                         "Update Available",
                         MessageBoxButton.YesNo,
-                        MessageBoxImage.Information);
+                        MessageBoxImage.Information, focusYes: true);
 
                     if (result == MessageBoxResult.Yes)
                     {
@@ -2556,45 +1758,9 @@ namespace ClearGlass
                         Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' -Name 'TaskbarEndTask' -Value 1 -Type DWord -Force
                     ";
 
-                    // Save the script to a temporary file
-                    string scriptPath = Path.Combine(Path.GetTempPath(), "EnableEndTask.ps1");
-                    await File.WriteAllTextAsync(scriptPath, script);
-
-                    // Run PowerShell with elevated privileges
-                    var startInfo = new ProcessStartInfo()
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
-                        UseShellExecute = true,
-                        Verb = "runas",
-                        CreateNoWindow = false
-                    };
-
-                    using var process = Process.Start(startInfo);
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        
-                        if (process.ExitCode == 0)
-                        {
-                            CustomMessageBox.Show(
-                                "End Task feature has been enabled in taskbar context menu.",
-                                "Success",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            CustomMessageBox.Show(
-                                "Failed to enable End Task feature.",
-                                "Warning",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-                        }
-                    }
-
-                    // Clean up the temporary script file
-                    File.Delete(scriptPath);
+                    await RunStandaloneTweak("EnableEndTask.ps1", script,
+                        "End Task feature has been enabled in taskbar context menu.",
+                        "Failed to enable End Task feature.");
                 }
             }
             catch (Exception ex)
@@ -2624,21 +1790,7 @@ namespace ClearGlass
 
             if (result == MessageBoxResult.Yes)
             {
-                // Show Copilot+ PC warning
-                var copilotWarning = CustomMessageBox.Show(
-                    "Windows Copilot+ PC Warning\n\n" +
-                    "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
-                    "1. Right-click the taskbar → Task Manager\n" +
-                    "2. Search for 'wsaifabricsvc' \n" +
-                    "3. Right-click it → End Task\n" +
-                    "4. Click 'Shut down' on the Windows warning popup\n" +
-                    "5. Return here and click OK\n\n" +
-                    "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
-                    "Windows Copilot+ PC Warning",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
-
-                if (copilotWarning == MessageBoxResult.Cancel)
+                if (ShowCopilotWarning() == MessageBoxResult.Cancel)
                     return;
 
                 try
@@ -2652,7 +1804,6 @@ namespace ClearGlass
             }
         }
 
-        // Silent versions of tweak methods for unified progress experience
         private async Task ApplyClearGlassThemeSilent()
         {
             _log.LogSubsection("Applying Clear Glass Theme (Silent Mode)");
@@ -2663,17 +1814,7 @@ namespace ClearGlass
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
                 _log.LogDetail("Timeout set to 2 minutes");
 
-                // Prepare the theme settings
-                var settings = new ThemeSettings
-                {
-                    IsDarkMode = true,
-                    RefreshExplorer = true,
-                    IsTaskbarCentered = false,
-                    IsTaskViewEnabled = false,
-                    IsSearchVisible = false,
-                    AreDesktopIconsVisible = false,
-                    WallpaperPath = _wallpaperPath
-                };
+                var settings = ClearGlassSettings(refreshExplorer: true);
 
                 // Ensure wallpaper file exists
                 if (!File.Exists(_wallpaperPath))
@@ -2694,14 +1835,7 @@ namespace ClearGlass
 
                 // Update UI toggles to reflect the applied settings
                 _log.LogDetail("Updating UI toggle states...");
-                Dispatcher.Invoke(() =>
-                {
-                    ThemeToggle.IsChecked = true;
-                    TaskbarAlignmentToggle.IsChecked = false;
-                    TaskViewToggle.IsChecked = false;
-                    SearchToggle.IsChecked = false;
-                    DesktopIconsToggle.IsChecked = false;
-                });
+                ShowAppliedSettings(settings);
 
                 if (result.Success)
                 {

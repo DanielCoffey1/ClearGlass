@@ -76,8 +76,6 @@ namespace ClearGlass.Services
             );
         }
 
-        public IReadOnlyList<string> EssentialApps => _sessionEssentialApps;
-
         public async Task<ObservableCollection<WindowsApp>> GetInstalledApps()
         {
             _logger.LogOperationStart("Getting installed apps");
@@ -86,7 +84,7 @@ namespace ClearGlass.Services
 
             try
             {
-                var output = await RunPowerShellScript(scriptPath, false);
+                var output = await RunPowerShellScript(scriptPath);
                 if (!string.IsNullOrEmpty(output))
                 {
                     var appList = System.Text.Json.JsonSerializer.Deserialize<List<WindowsApp>>(output);
@@ -117,12 +115,12 @@ namespace ClearGlass.Services
             return apps;
         }
 
-        private async Task<string> LoadRemovalScriptContent()
+        private async Task<string> LoadScriptContent(string fileName, string description)
         {
             try
             {
                 var assembly = Assembly.GetExecutingAssembly();
-                var resourceName = $"{SCRIPTS_NAMESPACE}.RemoveBloatware.ps1";
+                var resourceName = $"{SCRIPTS_NAMESPACE}.{fileName}";
 
                 using var stream = assembly.GetManifestResourceStream(resourceName);
                 if (stream == null)
@@ -134,66 +132,12 @@ namespace ClearGlass.Services
 
                 using var reader = new StreamReader(stream);
                 var content = await reader.ReadToEndAsync();
-                _logger.LogInformation("Successfully loaded removal script");
+                _logger.LogInformation($"Successfully loaded {description} script");
                 return content;
             }
             catch (Exception ex)
             {
-                _logger.LogError("Failed to load removal script", ex);
-                throw;
-            }
-        }
-
-        private async Task<string> LoadGetAppsScriptContent()
-        {
-            try
-            {
-                var assembly = Assembly.GetExecutingAssembly();
-                var resourceName = $"{SCRIPTS_NAMESPACE}.GetInstalledApps.ps1";
-
-                using var stream = assembly.GetManifestResourceStream(resourceName);
-                if (stream == null)
-                {
-                    var error = $"Could not find embedded script: {resourceName}";
-                    _logger.LogError(error);
-                    throw new InvalidOperationException(error);
-                }
-
-                using var reader = new StreamReader(stream);
-                var content = await reader.ReadToEndAsync();
-                _logger.LogInformation("Successfully loaded get apps script");
-                return content;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError("Failed to load get apps script", ex);
-                throw;
-            }
-        }
-
-        private async Task<string> LoadStartMenuScriptContent()
-        {
-            try
-            {
-                var assembly = Assembly.GetExecutingAssembly();
-                var resourceName = $"{SCRIPTS_NAMESPACE}.ClearStartMenu.ps1";
-
-                using var stream = assembly.GetManifestResourceStream(resourceName);
-                if (stream == null)
-                {
-                    var error = $"Could not find embedded script: {resourceName}";
-                    _logger.LogError(error);
-                    throw new InvalidOperationException(error);
-                }
-
-                using var reader = new StreamReader(stream);
-                var content = await reader.ReadToEndAsync();
-                _logger.LogInformation("Successfully loaded start menu script");
-                return content;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError("Failed to load start menu script", ex);
+                _logger.LogError($"Failed to load {description} script", ex);
                 throw;
             }
         }
@@ -203,7 +147,7 @@ namespace ClearGlass.Services
             try
             {
                 string scriptPath = Path.Combine(Path.GetTempPath(), TEMP_GET_APPS_SCRIPT_NAME);
-                string scriptContent = await LoadGetAppsScriptContent();
+                string scriptContent = await LoadScriptContent(TEMP_GET_APPS_SCRIPT_NAME, "get apps");
                 await File.WriteAllTextAsync(scriptPath, scriptContent);
                 _logger.LogInformation("Created get apps script at: {Path}", scriptPath);
                 return scriptPath;
@@ -215,8 +159,10 @@ namespace ClearGlass.Services
             }
         }
 
-        public async Task RemoveWindowsBloatware(IEnumerable<WindowsApp> appsToKeep, bool clearStartMenu = true, bool createRestorePoint = true)
+        public async Task RemoveWindowsBloatwareWithStartMenuChoice(bool createRestorePoint = true)
         {
+            var appsToKeep = await GetInstalledApps();
+            bool clearStartMenu = AskUserAboutStartMenuClearing();
             _logger.LogOperationStart("Removing Windows bloatware");
             
             // Ask user about Edge removal
@@ -254,24 +200,6 @@ namespace ClearGlass.Services
             }
         }
 
-        public async Task RemoveWindowsBloatware(bool clearStartMenu = true)
-        {
-            var apps = await GetInstalledApps();
-            await RemoveWindowsBloatware(apps, clearStartMenu);
-        }
-
-        public async Task RemoveWindowsBloatwareWithStartMenuChoice(IEnumerable<WindowsApp> appsToKeep, bool createRestorePoint = true)
-        {
-            bool clearStartMenu = AskUserAboutStartMenuClearing();
-            await RemoveWindowsBloatware(appsToKeep, clearStartMenu, createRestorePoint);
-        }
-
-        public async Task RemoveWindowsBloatwareWithStartMenuChoice(bool createRestorePoint = true)
-        {
-            var apps = await GetInstalledApps();
-            await RemoveWindowsBloatwareWithStartMenuChoice(apps, createRestorePoint);
-        }
-
         public async Task RemoveWindowsBloatwareForFullRun()
         {
             // The full run already handled OneDrive, restore points and AI policies.
@@ -307,11 +235,6 @@ namespace ClearGlass.Services
             {
                 CleanupScript(path);
             }
-        }
-
-        public async Task ClearStartMenuWithRecommendationsDisabled()
-        {
-            await ClearStartMenu();
         }
 
         private bool AskUserAboutStartMenuClearing()
@@ -459,7 +382,7 @@ namespace ClearGlass.Services
             try
             {
                 string scriptPath = Path.Combine(Path.GetTempPath(), TEMP_SCRIPT_NAME);
-                string scriptContent = await LoadRemovalScriptContent();
+                string scriptContent = await LoadScriptContent("RemoveBloatware.ps1", "removal");
                 
                 var selectedApps = appsToKeep.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 _logger.LogInformation("Creating removal script with {Count} apps to keep: {Apps}", 
@@ -528,11 +451,11 @@ namespace ClearGlass.Services
             }
         }
 
-        private async Task<string> RunPowerShellScript(string scriptPath, bool elevated = true)
+        private async Task<string> RunPowerShellScript(string scriptPath)
         {
             try
             {
-                _logger.LogInformation("Running PowerShell script: {Path} (Elevated: {Elevated})", scriptPath, elevated);
+                _logger.LogInformation("Running PowerShell script: {Path} (Elevated: {Elevated})", scriptPath, false);
                 var startInfo = new ProcessStartInfo()
                 {
                     FileName = POWERSHELL_PATH,
@@ -541,11 +464,6 @@ namespace ClearGlass.Services
                     RedirectStandardOutput = true,
                     CreateNoWindow = true
                 };
-
-                if (elevated)
-                {
-                    startInfo.Verb = "runas";
-                }
 
                 using var process = Process.Start(startInfo);
                 if (process == null)
@@ -677,7 +595,7 @@ namespace ClearGlass.Services
             try
             {
                 string scriptPath = Path.Combine(Path.GetTempPath(), TEMP_START_MENU_SCRIPT_NAME);
-                string scriptContent = await LoadStartMenuScriptContent();
+                string scriptContent = await LoadScriptContent(TEMP_START_MENU_SCRIPT_NAME, "start menu");
                 
                 // Extract the start2.bin file to the same directory as the script
                 string assetsPath = Path.Combine(Path.GetDirectoryName(scriptPath)!, "Assets", "Start");
