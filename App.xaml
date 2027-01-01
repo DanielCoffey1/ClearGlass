@@ -3,19 +3,125 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Glass Background Brush -->
-        <SolidColorBrush x:Key="GlassBackground" Color="#20FFFFFF"/>
-        <SolidColorBrush x:Key="GlassBorder" Color="#40FFFFFF"/>
-        
-        <!-- Blue Theme Colors -->
-        <SolidColorBrush x:Key="PrimaryBlue" Color="#2196F3"/>
-        <SolidColorBrush x:Key="LightBlue" Color="#64B5F6"/>
-        <SolidColorBrush x:Key="DarkBlue" Color="#1976D2"/>
-        <SolidColorBrush x:Key="AccentBlue" Color="#90CAF9"/>
-        
-        <!-- Text Colors -->
-        <SolidColorBrush x:Key="TextPrimary" Color="#E6FFFFFF"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#CCFFFFFF"/>
-        <BlurEffect x:Key="GlassEffect" Radius="12"/>
+        <LinearGradientBrush x:Key="GlassSurface" StartPoint="0,0" EndPoint="0.85,1">
+            <GradientStop Color="#F021354D"/>
+            <GradientStop Color="#F4162335" Offset="0.48"/>
+            <GradientStop Color="#F5111B2A" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="PanelSurface" Color="#142134"/>
+        <SolidColorBrush x:Key="GlassBackground" Color="#0DFFFFFF"/>
+        <SolidColorBrush x:Key="GlassBorder" Color="#23FFFFFF"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#F5F9FF"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#BDCEE2"/>
+        <SolidColorBrush x:Key="AccentBlue" Color="#85CAFF"/>
+        <SolidColorBrush x:Key="PrimaryBlue" Color="#126DCC"/>
+        <SolidColorBrush x:Key="LightBlue" Color="#1976D2"/>
+        <SolidColorBrush x:Key="DarkBlue" Color="#105BAA"/>
+        <SolidColorBrush x:Key="GlassHover" Color="#255790D6"/>
+        <SolidColorBrush x:Key="GlassPressed" Color="#425790D6"/>
+
+        <Style x:Key="GlassFrame" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource GlassSurface}"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Margin" Value="8"/>
+            <Setter Property="UseLayoutRounding" Value="True"/>
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="21"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="LineHeight" Value="19"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="GlassButton" TargetType="Button">
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="{StaticResource GlassBackground}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8"
+                                Padding="{TemplateBinding Padding}" BorderThickness="{TemplateBinding BorderThickness}"
+                                BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource GlassHover}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource GlassPressed}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.65"/>
+                    <Setter Property="Cursor" Value="Arrow"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource GlassButton}"/>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+            <Setter Property="Background" Value="{StaticResource PrimaryBlue}"/>
+            <Setter Property="BorderBrush" Value="#50BEE3FF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource LightBlue}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{StaticResource DarkBlue}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Content" Value="&#xE8BB;"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="AutomationProperties.Name" Value="Close"/>
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Background" Value="{StaticResource PanelSurface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="MaxWidth" Value="360"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
-</Application> 
+</Application>

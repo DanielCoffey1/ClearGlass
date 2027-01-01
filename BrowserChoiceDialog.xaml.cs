@@ -20,25 +20,10 @@ namespace ClearGlass
             Choice = BrowserChoice.Cancel;
         }
 
-        private void OnBothBrowsersClick(object sender, RoutedEventArgs e)
+        private void OnChoiceClick(object sender, RoutedEventArgs e)
         {
-            Choice = BrowserChoice.Both;
+            Choice = (BrowserChoice)((FrameworkElement)sender).Tag;
             DialogResult = true;
-            Close();
-        }
-
-        private void OnLibreWolfClick(object sender, RoutedEventArgs e)
-        {
-            Choice = BrowserChoice.LibreWolf;
-            DialogResult = true;
-            Close();
-        }
-
-        private void OnBraveClick(object sender, RoutedEventArgs e)
-        {
-            Choice = BrowserChoice.Brave;
-            DialogResult = true;
-            Close();
         }
     }
 }

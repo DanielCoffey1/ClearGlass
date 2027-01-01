@@ -1677,11 +1677,11 @@ namespace ClearGlass
                 var (hasUpdate, latestVersion, downloadUrl) = await _updateService.CheckForUpdates();
                 if (!_running && hasUpdate && latestVersion != null && !string.IsNullOrWhiteSpace(downloadUrl))
                 {
-                    var result = MessageBox.Show(
+                    var result = CustomMessageBox.Show(
                         $"A new version of Clear Glass ({latestVersion}) is available. Would you like to update now?",
                         "Update Available",
                         MessageBoxButton.YesNo,
-                        MessageBoxImage.Information);
+                        MessageBoxImage.Information, focusYes: true);
 
                     if (result == MessageBoxResult.Yes)
                     {
