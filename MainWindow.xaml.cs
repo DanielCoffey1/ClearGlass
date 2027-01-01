@@ -975,8 +975,21 @@ namespace ClearGlass
             }
         }
 
-        private async Task InstallAppWithWinget(string packageId, string appName, Button? button = null)
+        private record Addon(string PackageId, string Name);
+        private static readonly Addon LibreWolf = new("LibreWolf.LibreWolf", "LibreWolf");
+        private static readonly Addon Brave = new("Brave.Brave", "Brave Browser");
+        private static readonly Addon Revo = new("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro");
+
+        private async Task EnsureWinget(Button button)
         {
+            if (await _wingetService.IsWingetInstalled()) return;
+            button.Content = "Installing Winget...";
+            await _wingetService.InstallWinget();
+        }
+
+        private static async Task InstallAppWithWinget(Addon addon, Button button)
+        {
+            var (packageId, appName) = addon;
             // First check if the app is installed
             var checkInfo = new ProcessStartInfo
             {
@@ -1001,210 +1014,55 @@ namespace ClearGlass
             }
             catch { } // Ignore errors in check, proceed with install/upgrade
 
-            if (isInstalled)
+            button.Content = isInstalled ? $"Checking for {appName} updates..." : $"Installing {appName}...";
+            var command = isInstalled ? "upgrade" : "install";
+            using var installer = Process.Start(new ProcessStartInfo
             {
-                if (button != null)
-                {
-                    button.Content = $"Checking for {appName} updates...";
-                }
+                FileName = "winget",
+                Arguments = $"{command} {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            if (installer == null) return;
 
-                // Try to upgrade if installed
-                var upgradeInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"upgrade {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                };
+            await installer.WaitForExitAsync();
+            if (installer.ExitCode == 0 || (isInstalled && installer.ExitCode == -1978335189)) return;
 
-                using (var process = Process.Start(upgradeInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        // Exit code 0 means upgrade successful
-                        // Exit code -1978335189 means no upgrade available
-                        if (process.ExitCode != 0 && process.ExitCode != -1978335189)
-                        {
-                            throw new Exception($"Winget upgrade failed with exit code: {process.ExitCode}");
-                        }
-                    }
-                }
-            }
-            else
-            {
-                // Install if not present
-                if (button != null)
-                {
-                    button.Content = $"Installing {appName}...";
-                }
-
-                var installInfo = new ProcessStartInfo
-                {
-                    FileName = "winget",
-                    Arguments = $"install {packageId} --source winget --silent --accept-source-agreements --accept-package-agreements",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                };
-
-                using (var process = Process.Start(installInfo))
-                {
-                    if (process != null)
-                    {
-                        await process.WaitForExitAsync();
-                        if (process.ExitCode != 0)
-                        {
-                            throw new Exception($"Winget installation failed with exit code: {process.ExitCode}");
-                        }
-                    }
-                }
-            }
+            string operation = isInstalled ? "upgrade" : "installation";
+            throw new Exception($"Winget {operation} failed with exit code: {installer.ExitCode}");
         }
 
-        private async void OnLibreWolfDownloadClick(object sender, RoutedEventArgs e)
+        private async void OnLibreWolfDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(LibreWolf, (Button)sender);
+
+        private async void OnRevoDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(Revo, (Button)sender);
+
+        private async void OnBraveDownloadClick(object sender, RoutedEventArgs e) =>
+            await DownloadAddon(Brave, (Button)sender);
+
+        private async Task DownloadAddon(Addon addon, Button button)
         {
-            Button? button = null;
+            var label = button.Content;
             try
             {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
+                button.IsEnabled = false;
+                button.Content = "Checking installation...";
+                await EnsureWinget(button);
+                await InstallAppWithWinget(addon, button);
 
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update LibreWolf
-                await InstallAppWithWinget("LibreWolf.LibreWolf", "LibreWolf", button);
-
-                CustomMessageBox.Show(
-                    "LibreWolf has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                CustomMessageBox.Show($"{addon.Name} has been installed/updated successfully!",
+                    "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                CustomMessageBox.Show(
-                    $"Error installing LibreWolf: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                CustomMessageBox.Show($"Error installing {addon.Name}: {ex.Message}",
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
-            }
-        }
-
-        private async void OnRevoDownloadClick(object sender, RoutedEventArgs e)
-        {
-            Button? button = null;
-            try
-            {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
-
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update Revo Uninstaller
-                await InstallAppWithWinget("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro", button);
-
-                CustomMessageBox.Show(
-                    "Revo Uninstaller Pro has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show(
-                    $"Error installing Revo Uninstaller Pro: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-            }
-            finally
-            {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
-            }
-        }
-
-        private async void OnBraveDownloadClick(object sender, RoutedEventArgs e)
-        {
-            Button? button = null;
-            try
-            {
-                // Disable button during installation
-                button = sender as Button;
-                if (button != null)
-                {
-                    button.IsEnabled = false;
-                    button.Content = "Checking installation...";
-                }
-
-                // Check and install winget if needed
-                if (!await _wingetService.IsWingetInstalled())
-                {
-                    if (button != null)
-                        button.Content = "Installing Winget...";
-                    await _wingetService.InstallWinget();
-                }
-
-                // Install/Update Brave Browser
-                await InstallAppWithWinget("Brave.Brave", "Brave Browser", button);
-
-                CustomMessageBox.Show(
-                    "Brave Browser has been installed/updated successfully!",
-                    "Success",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                CustomMessageBox.Show(
-                    $"Error installing Brave Browser: {ex.Message}",
-                    "Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-            }
-            finally
-            {
-                // Reset button state
-                if (button != null)
-                {
-                    button.IsEnabled = true;
-                    button.Content = "Download";
-                }
+                button.IsEnabled = true;
+                button.Content = label;
             }
         }
 
@@ -1224,49 +1082,23 @@ namespace ClearGlass
 
                 if (dialog.ShowDialog() == true)
                 {
-                    // Check and install winget if needed
-                    if (!await _wingetService.IsWingetInstalled())
-                    {
-                        DownloadBundleButton.Content = "Installing Winget...";
-                        await _wingetService.InstallWinget();
-                    }
+                    await EnsureWinget(DownloadBundleButton);
+                    var selected = new List<Addon>();
+                    if (dialog.Choice is BrowserChoice.Both or BrowserChoice.LibreWolf) selected.Add(LibreWolf);
+                    if (dialog.Choice is BrowserChoice.Both or BrowserChoice.Brave) selected.Add(Brave);
+                    selected.Add(Revo);
 
-                    // Install/Update selected apps, continue even if some fail
-                    List<string> failedApps = new List<string>();
-
-                    // Install browsers based on user choice
-                    if (dialog.Choice == BrowserChoice.Both || dialog.Choice == BrowserChoice.LibreWolf)
+                    var failedApps = new List<string>();
+                    foreach (var addon in selected)
                     {
                         try
                         {
-                            await InstallAppWithWinget("LibreWolf.LibreWolf", "LibreWolf", DownloadBundleButton);
+                            await InstallAppWithWinget(addon, DownloadBundleButton);
                         }
                         catch (Exception ex)
                         {
-                            failedApps.Add($"LibreWolf: {ex.Message}");
+                            failedApps.Add($"{addon.Name}: {ex.Message}");
                         }
-                    }
-
-                    if (dialog.Choice == BrowserChoice.Both || dialog.Choice == BrowserChoice.Brave)
-                    {
-                        try
-                        {
-                            await InstallAppWithWinget("Brave.Brave", "Brave Browser", DownloadBundleButton);
-                        }
-                        catch (Exception ex)
-                        {
-                            failedApps.Add($"Brave Browser: {ex.Message}");
-                        }
-                    }
-
-                    // Always install Revo Uninstaller
-                    try
-                    {
-                        await InstallAppWithWinget("RevoUninstaller.RevoUninstallerPro", "Revo Uninstaller Pro", DownloadBundleButton);
-                    }
-                    catch (Exception ex)
-                    {
-                        failedApps.Add($"Revo Uninstaller Pro: {ex.Message}");
                     }
 
                     if (failedApps.Count > 0)
