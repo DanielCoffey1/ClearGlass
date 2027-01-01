@@ -35,13 +35,26 @@ namespace ClearGlass.Services
         {
             try
             {
-                WindowsApi.BroadcastMessage(WindowsApi.WM_SYSCOLORCHANGE);
-                WindowsApi.BroadcastMessage(WindowsApi.WM_THEMECHANGE);
-                WindowsApi.BroadcastMessage(WindowsApi.WM_SETTINGCHANGE, "ImmersiveColorSet");
+                if (!WindowsApi.BroadcastThemeChange())
+                    _log.LogWarning("Windows could not deliver all theme notifications.");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Error broadcasting theme change: {ex.Message}");
+                _log.LogWarning($"Error broadcasting theme change: {ex.Message}");
+            }
+        }
+
+        private async Task BroadcastThemeChangeAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                // Windows applies its timeout per window. Bound the total wait as well.
+                await Task.Run(BroadcastThemeChange, cancellationToken)
+                    .WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                _log.LogWarning("Theme notification is still pending after 3 seconds. Continuing.");
             }
         }
 
@@ -164,7 +177,7 @@ namespace ClearGlass.Services
 
                     // Broadcast the theme change
                     _log.LogDetail("Broadcasting theme change to Windows...");
-                    BroadcastThemeChange();
+                    await BroadcastThemeChangeAsync(cancellationToken);
 
                     // Small delay for system to process
                     _log.LogWaiting("Waiting for system to apply theme...");
@@ -407,7 +420,7 @@ namespace ClearGlass.Services
 
                 // Final broadcast
                 _log.LogDetail("Broadcasting final theme change notification...");
-                BroadcastThemeChange();
+                await BroadcastThemeChangeAsync(cancellationToken);
 
                 progress?.Report(new ThemeApplicationProgress("Complete", 100));
             }

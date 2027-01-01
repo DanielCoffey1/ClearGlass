@@ -18,9 +18,9 @@ namespace ClearGlass.Services.Native
         private const int HWND_BROADCAST = 0xFFFF;
         public const int SMTO_ABORTIFHUNG = 0x0002;
         public const int SMTO_BLOCK = 0x0001;
-        public const int WM_SETTINGCHANGE = 0x001A;
-        public const int WM_SYSCOLORCHANGE = 0x0015;
-        public const int WM_THEMECHANGE = 0x031A;
+        private const int WM_SETTINGCHANGE = 0x001A;
+        private const int WM_SYSCOLORCHANGE = 0x0015;
+        private const int WM_THEMECHANGE = 0x031A;
         public const int WM_NULL = 0x0000;
         #endregion
 
@@ -83,25 +83,20 @@ namespace ClearGlass.Services.Native
             uint fWinIni);
 
         [DllImport("user32.dll")]
-        public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        public static extern bool SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam);
+        private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
         #endregion
 
-        /// <summary>
-        /// Broadcasts a message to all top-level windows
-        /// </summary>
-        public static void BroadcastMessage(uint message, string? lParam = null)
+        public static bool BroadcastThemeChange()
         {
-            if (lParam != null)
-            {
-                SendMessage(new IntPtr(HWND_BROADCAST), message, IntPtr.Zero, lParam);
-            }
-            else
-            {
-                PostMessage(new IntPtr(HWND_BROADCAST), message, IntPtr.Zero, IntPtr.Zero);
-            }
+            var allWindows = new IntPtr(HWND_BROADCAST);
+            bool colors = PostMessage(allWindows, WM_SYSCOLORCHANGE, IntPtr.Zero, IntPtr.Zero);
+            bool theme = PostMessage(allWindows, WM_THEMECHANGE, IntPtr.Zero, IntPtr.Zero);
+
+            // The string must stay valid while Windows delivers WM_SETTINGCHANGE.
+            const int timeoutPerWindowMs = 250;
+            var settings = SendMessageTimeout(allWindows, WM_SETTINGCHANGE, IntPtr.Zero,
+                "ImmersiveColorSet", SMTO_ABORTIFHUNG | SMTO_BLOCK, timeoutPerWindowMs, out _);
+            return colors && theme && settings != IntPtr.Zero;
         }
 
         /// <summary>

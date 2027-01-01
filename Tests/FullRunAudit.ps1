@@ -21,6 +21,14 @@ if ($theme.IndexOf('ApplySettingsReliableAsync') -lt 0 -or
     $theme -match 'OptimizeWindows|RemoveWindows|OnClearGlassClick') {
     throw 'Standalone theme must apply TranslucentTB once after theme settings without running cleanup'
 }
+$themeService = Read-Source 'Services/ThemeService.cs'
+$windowsApi = Read-Source 'Services/Native/WindowsApi.cs'
+if ($windowsApi -match '\bSendMessage\s*\(' -or
+    $windowsApi -notmatch 'SendMessageTimeout\(allWindows, WM_SETTINGCHANGE' -or
+    $themeService -notmatch 'Task.Run\(BroadcastThemeChange, cancellationToken\)\s*\.WaitAsync\(' -or
+    [regex]::Matches($themeService, 'await BroadcastThemeChangeAsync\(cancellationToken\)').Count -ne 2) {
+    throw 'Both theme notifications must yield the UI thread and bound the wait before TranslucentTB'
+}
 $last = -1
 foreach ($step in 'CreateRestorePoint(', 'OptimizeWindows(cleanup, deferSearchToTheme: true, neverNotify: neverNotify)',
                   'RemoveWindowsAIOnlySilent(', 'RemoveWindowsBloatwareForFullRun(',
