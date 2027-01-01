@@ -1000,7 +1000,7 @@
                               Margin="0,0,0,10">
                         <Border Background="#20FFFFFF" CornerRadius="10" Margin="0,0,0,15" Padding="15">
                             <StackPanel MaxWidth="430">
-                                <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="False"
+                                <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="True"
                                           Content="Set UAC to Never notify on Run Clear Glass"
                                           Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}"
