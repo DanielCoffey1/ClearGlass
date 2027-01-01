@@ -144,15 +144,6 @@ namespace ClearGlass.Services.Features
             return RegistryHelper.GetValue<int>(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideIcons", 0) == 0;
         }
 
-        private void SetDesktopIconsRegistryState(bool show)
-        {
-            RegistryHelper.SetValue(
-                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-                "HideIcons",
-                show ? 0 : 1,
-                RegistryValueKind.DWord);
-        }
-
         private bool SetDesktopIconsRegistryStateVerified(bool show)
         {
             return RegistryHelper.SetValueVerified(
@@ -202,7 +193,7 @@ namespace ClearGlass.Services.Features
         }
 
         /// <summary>
-        /// Gets or sets whether desktop icons are visible
+        /// Gets whether desktop icons are visible
         /// </summary>
         public bool AreDesktopIconsVisible
         {
@@ -221,22 +212,6 @@ namespace ClearGlass.Services.Features
                 {
                     throw new ThemeServiceException(
                         $"Error getting desktop icons state: {ex.Message}",
-                        ThemeServiceOperation.WindowsApi,
-                        ex);
-                }
-            }
-            set
-            {
-                try
-                {
-                    SetDesktopIconsRegistryState(value);
-                    var toggleHandle = GetDesktopListViewHandleWithRetry();
-                    SetDesktopIconsVisibility(toggleHandle, value);
-                }
-                catch (Exception ex)
-                {
-                    throw new ThemeServiceException(
-                        $"Error toggling desktop icons: {ex.Message}",
                         ThemeServiceOperation.WindowsApi,
                         ex);
                 }

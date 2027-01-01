@@ -236,23 +236,6 @@ namespace ClearGlass.Services.Features
             _log.LogWarning($"Explorer stabilization timed out after {DefaultTimeoutMs / 1000}s (Taskbar: {taskbarFound}, Desktop: {desktopFound})");
         }
 
-        /// <summary>
-        /// Legacy synchronous restart method for backward compatibility
-        /// </summary>
-        private void RestartExplorer()
-        {
-            try
-            {
-                RestartExplorerAsync().GetAwaiter().GetResult();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"RestartExplorer failed: {ex.Message}");
-                // Ensure Explorer is running even on failure
-                EnsureExplorerRunningAsync().GetAwaiter().GetResult();
-            }
-        }
-
         private bool GetTaskbarCentered()
         {
             try
@@ -330,54 +313,6 @@ namespace ClearGlass.Services.Features
         /// Gets whether the search box is visible
         /// </summary>
         public bool IsSearchVisible => _searchVisible;
-
-        /// <summary>
-        /// Applies multiple taskbar settings at once with optional verification
-        /// </summary>
-        public void ApplySettings(bool? isTaskbarCentered = null, bool? isTaskViewEnabled = null, bool? isSearchVisible = null, bool applyImmediately = false)
-        {
-            bool changed = false;
-
-            try
-            {
-                if (isTaskbarCentered.HasValue && isTaskbarCentered.Value != _taskbarCentered)
-                {
-                    RegistryHelper.SetValue(RegistryHelper.TaskbarSettingsPath, "TaskbarAl", isTaskbarCentered.Value ? 1 : 0, RegistryValueKind.DWord);
-                    _taskbarCentered = isTaskbarCentered.Value;
-                    changed = true;
-                }
-
-                if (isTaskViewEnabled.HasValue && isTaskViewEnabled.Value != _taskViewEnabled)
-                {
-                    RegistryHelper.SetValue(RegistryHelper.TaskbarSettingsPath, "ShowTaskViewButton", isTaskViewEnabled.Value ? 1 : 0, RegistryValueKind.DWord);
-                    _taskViewEnabled = isTaskViewEnabled.Value;
-                    changed = true;
-                }
-
-                if (isSearchVisible.HasValue && isSearchVisible.Value != _searchVisible)
-                {
-                    RegistryHelper.SetValue(RegistryHelper.SearchSettingsPath, "SearchboxTaskbarMode", isSearchVisible.Value ? 1 : 0, RegistryValueKind.DWord);
-                    _searchVisible = isSearchVisible.Value;
-                    changed = true;
-                }
-
-                if (changed)
-                {
-                    _restartPending = true;
-                    if (applyImmediately)
-                    {
-                        ApplyPendingChanges();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                throw new ThemeServiceException(
-                    $"Error applying taskbar settings: {ex.Message}",
-                    ThemeServiceOperation.RegistryAccess,
-                    ex);
-            }
-        }
 
         /// <summary>
         /// Applies taskbar settings with retry and verification
@@ -558,17 +493,6 @@ namespace ClearGlass.Services.Features
         /// Checks if changes are pending that require an Explorer restart
         /// </summary>
         public bool HasPendingChanges => _restartPending;
-
-        /// <summary>
-        /// Applies any pending changes by restarting Explorer if necessary
-        /// </summary>
-        public void ApplyPendingChanges()
-        {
-            if (_restartPending)
-            {
-                RestartExplorer();
-            }
-        }
 
         /// <summary>
         /// Applies pending changes asynchronously with Explorer restart and stabilization wait

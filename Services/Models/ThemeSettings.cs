@@ -24,11 +24,6 @@ namespace ClearGlass.Services.Models
         public bool IsTaskViewEnabled { get; set; }
 
         /// <summary>
-        /// Gets or sets whether widgets are enabled
-        /// </summary>
-        public bool AreWidgetsEnabled { get; set; }
-
-        /// <summary>
         /// Gets or sets whether the search box is visible
         /// </summary>
         public bool IsSearchVisible { get; set; }
@@ -43,30 +38,4 @@ namespace ClearGlass.Services.Models
         /// </summary>
         public string? WallpaperPath { get; set; }
     }
-
-    /// <summary>
-    /// Represents accent color settings for Windows theme
-    /// </summary>
-    public class AccentColorSettings
-    {
-        /// <summary>
-        /// Gets or sets whether transparency effects are enabled
-        /// </summary>
-        public bool EnableTransparency { get; set; }
-
-        /// <summary>
-        /// Gets or sets whether color prevalence is enabled
-        /// </summary>
-        public bool ColorPrevalence { get; set; }
-
-        /// <summary>
-        /// Gets or sets the accent color value
-        /// </summary>
-        public int AccentColor { get; set; }
-
-        /// <summary>
-        /// Gets or sets the inactive window accent color value
-        /// </summary>
-        public int AccentColorInactive { get; set; }
-    }
-} 
+}
