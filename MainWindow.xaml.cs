@@ -775,22 +775,12 @@ namespace ClearGlass
                 // Disable the button during operation
                 KeepAppsButton.IsEnabled = false;
 
-                // Load installed apps if not already loaded
-                if (_installedApps == null)
-                {
-                    var loadedApps = await _bloatwareService.GetInstalledApps();
-                    var sortedApps = loadedApps.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
-                    _installedApps = new ObservableCollection<WindowsApp>(sortedApps);
-                    AppsListView.ItemsSource = _installedApps;
-                    _originalKeepAppsList = sortedApps;
-                }
-                else
-                {
-                    var sortedApps = _originalKeepAppsList.OrderBy(app => (app.DisplayName ?? app.Name)).ToList();
-                    _installedApps = new ObservableCollection<WindowsApp>(sortedApps);
-                    AppsListView.ItemsSource = _installedApps;
-                    _originalKeepAppsList = sortedApps;
-                }
+                IEnumerable<WindowsApp> apps = _installedApps == null
+                    ? await _bloatwareService.GetInstalledApps()
+                    : _originalKeepAppsList;
+                _originalKeepAppsList = apps.OrderBy(app => app.DisplayName ?? app.Name).ToList();
+                _installedApps = new ObservableCollection<WindowsApp>(_originalKeepAppsList);
+                AppsListView.ItemsSource = _installedApps;
 
                 // Show the overlay
                 KeepAppsOverlay.Visibility = Visibility.Visible;
@@ -1394,14 +1384,9 @@ namespace ClearGlass
                 _installedAppsCollection.Clear();
                 _originalAppsList.Clear();
                 
-                var apps = await _wingetService.GetInstalledApps();
-                // Sort the apps alphabetically by name
-                var sortedApps = apps.OrderBy(app => app.Name).ToList();
-                foreach (var app in sortedApps)
-                {
+                _originalAppsList = await _wingetService.GetInstalledApps();
+                foreach (var app in _originalAppsList)
                     _installedAppsCollection.Add(app);
-                    _originalAppsList.Add(app);
-                }
 
                 _showRemoveAppsOverlay.Begin();
             }
@@ -1993,32 +1978,24 @@ namespace ClearGlass
             }
         }
 
-        private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e)
-        {
-            var searchText = AppSearchBox.Text.ToLower();
-
-            _installedAppsCollection.Clear();
-            var filteredApps = string.IsNullOrWhiteSpace(searchText)
-                ? _originalAppsList
-                : _originalAppsList.Where(app => app.Name.ToLower().Contains(searchText));
-                
-            foreach (var app in filteredApps)
-            {
-                _installedAppsCollection.Add(app);
-            }
-        }
+        private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e) =>
+            FilterApps(AppSearchBox.Text, _originalAppsList, _installedAppsCollection, app => app.Name);
 
         private void OnKeepAppsSearchTextChanged(object sender, TextChangedEventArgs e)
         {
-            var searchText = KeepAppsSearchBox.Text.ToLower();
-            if (_installedApps == null) return;
-            _installedApps.Clear();
-            var filteredApps = string.IsNullOrWhiteSpace(searchText)
-                ? _originalKeepAppsList
-                : _originalKeepAppsList.Where(app => (app.DisplayName ?? app.Name).ToLower().Contains(searchText));
-            foreach (var app in filteredApps.OrderBy(app => (app.DisplayName ?? app.Name)))
+            if (_installedApps != null)
+                FilterApps(KeepAppsSearchBox.Text, _originalKeepAppsList, _installedApps, app => app.DisplayName ?? app.Name);
+        }
+
+        // Keep the original, sorted instances so filtering never loses hidden selections.
+        private static void FilterApps<T>(string query, IEnumerable<T> apps, ObservableCollection<T> visible, Func<T, string> name)
+        {
+            string search = query.ToLower();
+            visible.Clear();
+            foreach (var app in apps)
             {
-                _installedApps.Add(app);
+                if (string.IsNullOrWhiteSpace(search) || name(app).ToLower().Contains(search))
+                    visible.Add(app);
             }
         }
 
@@ -2036,7 +2013,6 @@ namespace ClearGlass
                 if (File.Exists(path))
                     return path;
             }
-            // Optionally, check registry (not implemented here for brevity)
             return null;
         }
 
