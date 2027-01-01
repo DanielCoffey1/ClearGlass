@@ -13,63 +13,72 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 function Show-ProgressWindow {
+    # Use the Clear Glass palette when this standalone form runs outside WPF.
+    $text = [System.Drawing.Color]::FromArgb(245, 249, 255)
+    $secondary = [System.Drawing.Color]::FromArgb(189, 206, 226)
+    $accent = [System.Drawing.Color]::FromArgb(133, 202, 255)
+    $formWidth = 600
+    $padding = 24
+    $width = $formWidth - 2 * $padding
+
     # Create main form
     $form = New-Object System.Windows.Forms.Form
     $form.Text = "Windows AI Removal"
-    $form.Size = New-Object System.Drawing.Size(600, 400)
+    $form.ClientSize = [System.Drawing.Size]::new($formWidth, 360)
     $form.StartPosition = "CenterScreen"
     $form.FormBorderStyle = "FixedSingle"
     $form.MaximizeBox = $false
-    $form.BackColor = [System.Drawing.Color]::FromArgb(32, 32, 32)
-    $form.ForeColor = [System.Drawing.Color]::White
+    $form.BackColor = [System.Drawing.Color]::FromArgb(20, 33, 52)
+    $form.ForeColor = $text
 
     # Create title label
     $titleLabel = New-Object System.Windows.Forms.Label
     $titleLabel.Text = "Removing Windows AI Components"
     $titleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 16, [System.Drawing.FontStyle]::Bold)
-    $titleLabel.ForeColor = [System.Drawing.Color]::White
-    $titleLabel.Location = New-Object System.Drawing.Point(20, 20)
-    $titleLabel.Size = New-Object System.Drawing.Size(560, 30)
-    $titleLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+    $titleLabel.ForeColor = $text
+    $titleLabel.Location = [System.Drawing.Point]::new($padding, 20)
+    $titleLabel.Size = [System.Drawing.Size]::new($width, 32)
+    $titleLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
     $form.Controls.Add($titleLabel)
 
     # Create subtitle label
     $subtitleLabel = New-Object System.Windows.Forms.Label
     $subtitleLabel.Text = "This may take several minutes. Please do not turn off your computer."
     $subtitleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10)
-    $subtitleLabel.ForeColor = [System.Drawing.Color]::LightGray
-    $subtitleLabel.Location = New-Object System.Drawing.Point(20, 50)
-    $subtitleLabel.Size = New-Object System.Drawing.Size(560, 20)
-    $subtitleLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+    $subtitleLabel.ForeColor = $secondary
+    $subtitleLabel.Location = [System.Drawing.Point]::new($padding, 56)
+    $subtitleLabel.Size = [System.Drawing.Size]::new($width, 24)
+    $subtitleLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
     $form.Controls.Add($subtitleLabel)
 
     # Create progress bar
     $progressBar = New-Object System.Windows.Forms.ProgressBar
-    $progressBar.Location = New-Object System.Drawing.Point(20, 90)
-    $progressBar.Size = New-Object System.Drawing.Size(560, 30)
+    $progressBar.Location = [System.Drawing.Point]::new($padding, 96)
+    $progressBar.Size = [System.Drawing.Size]::new($width, 8)
     $progressBar.Style = "Continuous"
-    $progressBar.BackColor = [System.Drawing.Color]::FromArgb(64, 64, 64)
+    $progressBar.BackColor = [System.Drawing.Color]::FromArgb(56, 80, 104)
+    $progressBar.ForeColor = $accent
     $form.Controls.Add($progressBar)
 
     # Create status label
     $statusLabel = New-Object System.Windows.Forms.Label
     $statusLabel.Text = "Initializing..."
     $statusLabel.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
-    $statusLabel.ForeColor = [System.Drawing.Color]::Cyan
-    $statusLabel.Location = New-Object System.Drawing.Point(20, 130)
-    $statusLabel.Size = New-Object System.Drawing.Size(560, 25)
-    $statusLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+    $statusLabel.ForeColor = $accent
+    $statusLabel.Location = [System.Drawing.Point]::new($padding, 120)
+    $statusLabel.Size = [System.Drawing.Size]::new($width, 24)
+    $statusLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
     $form.Controls.Add($statusLabel)
 
     # Create details text box
     $detailsBox = New-Object System.Windows.Forms.TextBox
-    $detailsBox.Location = New-Object System.Drawing.Point(20, 160)
-    $detailsBox.Size = New-Object System.Drawing.Size(560, 180)
+    $detailsBox.Location = [System.Drawing.Point]::new($padding, 156)
+    $detailsBox.Size = [System.Drawing.Size]::new($width, 180)
     $detailsBox.Multiline = $true
     $detailsBox.ScrollBars = "Vertical"
     $detailsBox.ReadOnly = $true
-    $detailsBox.BackColor = [System.Drawing.Color]::FromArgb(24, 24, 24)
-    $detailsBox.ForeColor = [System.Drawing.Color]::LightGreen
+    $detailsBox.BackColor = [System.Drawing.Color]::FromArgb(17, 27, 42)
+    $detailsBox.ForeColor = $secondary
     $detailsBox.Font = New-Object System.Drawing.Font("Consolas", 9)
     $detailsBox.BorderStyle = "FixedSingle"
     $form.Controls.Add($detailsBox)
