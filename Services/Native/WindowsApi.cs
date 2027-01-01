@@ -17,7 +17,6 @@ namespace ClearGlass.Services.Native
         #region Window Message Constants
         private const int HWND_BROADCAST = 0xFFFF;
         public const int SMTO_ABORTIFHUNG = 0x0002;
-        public const int SMTO_NORMAL = 0x0000;
         public const int SMTO_BLOCK = 0x0001;
         public const int WM_SETTINGCHANGE = 0x001A;
         public const int WM_SYSCOLORCHANGE = 0x0015;
@@ -62,14 +61,9 @@ namespace ClearGlass.Services.Native
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool IsWindow(IntPtr hWnd);
 
-        [DllImport("user32.dll")]
-        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
         #endregion
 
         #region System Parameters and Messaging
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string? lParam);
-
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr SendMessageTimeout(
             IntPtr hWnd,
@@ -90,9 +84,6 @@ namespace ClearGlass.Services.Native
 
         [DllImport("user32.dll")]
         public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("user32.dll")]
         public static extern bool SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam);
@@ -162,4 +153,4 @@ namespace ClearGlass.Services.Native
             return IntPtr.Zero;
         }
     }
-} 
+}

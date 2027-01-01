@@ -15,22 +15,10 @@ namespace ClearGlass.Services.Models
         /// </summary>
         public int PercentComplete { get; }
 
-        /// <summary>
-        /// Gets whether the current step is a retry attempt
-        /// </summary>
-        public bool IsRetry { get; }
-
-        /// <summary>
-        /// Gets the current attempt number for the step
-        /// </summary>
-        public int AttemptNumber { get; }
-
-        public ThemeApplicationProgress(string step, int percentComplete, bool isRetry = false, int attemptNumber = 1)
+        public ThemeApplicationProgress(string step, int percentComplete)
         {
             Step = step;
             PercentComplete = percentComplete;
-            IsRetry = isRetry;
-            AttemptNumber = attemptNumber;
         }
     }
 }

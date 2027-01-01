@@ -264,7 +264,6 @@ namespace ClearGlass.Services
                 throw new ArgumentNullException(nameof(settings));
 
             var stopwatch = Stopwatch.StartNew();
-            _log.ResetStepCounter();
             _log.LogSectionHeader("APPLYING CLEAR GLASS THEME");
             _log.LogInformation("Starting theme application with the following settings:");
             _log.LogDetail($"Dark Mode: {settings.IsDarkMode}");

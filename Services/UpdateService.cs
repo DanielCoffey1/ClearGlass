@@ -14,7 +14,6 @@ namespace ClearGlass.Services
     {
         private readonly HttpClient _httpClient;
         private const string GITHUB_API_URL = "https://api.github.com/repos/DanielCoffey1/ClearGlass/releases/latest";
-        private const string GITHUB_RELEASE_URL = "https://github.com/DanielCoffey1/ClearGlass/releases/latest";
 
         public UpdateService()
         {
@@ -109,4 +108,4 @@ namespace ClearGlass.Services
             public string? BrowserDownloadUrl { get; set; }
         }
     }
-} 
+}

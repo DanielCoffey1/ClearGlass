@@ -11,7 +11,6 @@ namespace ClearGlass.Services
         private readonly ILogger _logger;
         private readonly string _logFilePath;
         private static LoggingService? _instance;
-        private int _stepCounter = 0;
 
         /// <summary>
         /// Gets the singleton instance of the LoggingService
@@ -81,18 +80,6 @@ namespace ClearGlass.Services
             _logger.LogError(messageTemplate, args);
         }
 
-        public void LogAppRemoval(string appName, bool success, string? errorMessage = null)
-        {
-            if (success)
-            {
-                LogInformation("Successfully removed app: {AppName}", appName);
-            }
-            else
-            {
-                LogError("Failed to remove app: {AppName}. Error: {Error}", appName, errorMessage ?? "Unknown error");
-            }
-        }
-
         public void LogOperationStart(string operation)
         {
             LogInformation("Starting operation: {Operation}", operation);
@@ -102,12 +89,6 @@ namespace ClearGlass.Services
         {
             LogInformation("Completed operation: {Operation}", operation);
         }
-
-        public string GetCurrentLogPath() => _logFilePath;
-
-        // ═══════════════════════════════════════════════════════════════════
-        // Beautiful Formatting Methods
-        // ═══════════════════════════════════════════════════════════════════
 
         /// <summary>
         /// Logs a major section header with decorative borders
@@ -134,30 +115,12 @@ namespace ClearGlass.Services
         }
 
         /// <summary>
-        /// Logs the start of a numbered step
-        /// </summary>
-        public void LogStep(string stepDescription)
-        {
-            _stepCounter++;
-            _logger.LogInformation("");
-            _logger.LogInformation("▶ Step {StepNumber}: {Description}", _stepCounter, stepDescription);
-        }
-
-        /// <summary>
         /// Logs a step with a custom number
         /// </summary>
         public void LogStep(int stepNumber, int totalSteps, string stepDescription)
         {
             _logger.LogInformation("");
             _logger.LogInformation("▶ Step {StepNumber}/{TotalSteps}: {Description}", stepNumber, totalSteps, stepDescription);
-        }
-
-        /// <summary>
-        /// Resets the step counter (call at the start of a new operation)
-        /// </summary>
-        public void ResetStepCounter()
-        {
-            _stepCounter = 0;
         }
 
         /// <summary>
@@ -206,14 +169,6 @@ namespace ClearGlass.Services
         public void LogWaiting(string message)
         {
             _logger.LogInformation("  ⏳ {Message}", message);
-        }
-
-        /// <summary>
-        /// Logs the completion of an operation with timing
-        /// </summary>
-        public void LogOperationComplete(string operation, TimeSpan duration)
-        {
-            _logger.LogInformation("  ✓ {Operation} completed in {Duration:F2}s", operation, duration.TotalSeconds);
         }
 
         /// <summary>
@@ -271,4 +226,4 @@ namespace ClearGlass.Services
             _logger.LogInformation("└─────────────────────────────────────────────────┘");
         }
     }
-} 
+}
