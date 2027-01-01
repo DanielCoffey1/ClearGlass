@@ -11,6 +11,8 @@ namespace ClearGlass.Services.Registry
     internal static class RegistryHelper
     {
         #region Registry Paths
+        public const string DesktopPath = @"Control Panel\Desktop";
+        public const string StartMenuPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Start";
         public const string TaskbarSettingsPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         public const string SearchSettingsPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Search";
         public const string PersonalizePath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize";

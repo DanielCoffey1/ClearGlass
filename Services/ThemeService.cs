@@ -265,6 +265,18 @@ namespace ClearGlass.Services
         // Delegate desktop icons property to DesktopIconsService
         public bool AreDesktopIconsVisible => _desktopIconsService.AreDesktopIconsVisible;
 
+        private OperationResult ApplyPresetPreference(string path, string name, int value, string description)
+        {
+            if (RegistryHelper.SetValueVerified(path, name, value, Microsoft.Win32.RegistryValueKind.DWord))
+            {
+                _log.LogSuccess(description);
+                return OperationResult.Succeeded(description);
+            }
+
+            _log.LogFailure($"Could not apply {description} ({name})");
+            return OperationResult.Failed(description, 1, details: $"Could not write or verify {name}");
+        }
+
         /// <summary>
         /// Applies theme settings reliably with retry, verification, and progress reporting
         /// </summary>
@@ -295,6 +307,19 @@ namespace ClearGlass.Services
                 // Step 1: Apply dark mode
                 _log.LogStep(1, totalSteps, "Applying Windows Theme");
                 progress?.Report(new ThemeApplicationProgress("Applying theme...", (++currentStep * 100) / totalSteps));
+
+                // Apply these before Explorer refreshes and Windows samples the new wallpaper,
+                // even if the user is already in dark mode.
+                cancellationToken.ThrowIfCancellationRequested();
+                results.Add(ApplyPresetPreference(RegistryHelper.DesktopPath, "AutoColorization", 1, "Automatic accent color"));
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                {
+                    results.Add(ApplyPresetPreference(RegistryHelper.StartMenuPath, "StartMenuSize", 1, "Small Start menu"));
+                }
+                else
+                {
+                    _log.LogDetail("Skipping Start menu size on older versions of Windows.");
+                }
 
                 if (settings.IsDarkMode != IsDarkMode)
                 {

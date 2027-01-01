@@ -29,6 +29,13 @@ if ($windowsApi -match '\bSendMessage\s*\(' -or
     [regex]::Matches($themeService, 'await BroadcastThemeChangeAsync\(cancellationToken\)').Count -ne 2) {
     throw 'Both theme notifications must yield the UI thread and bound the wait before TranslucentTB'
 }
+$preset = $themeService.Substring($themeService.IndexOf('Task<ThemeApplicationResult> ApplySettingsReliableAsync'))
+$beforeModeCheck = $preset.Substring(0, $preset.IndexOf('if (settings.IsDarkMode != IsDarkMode)'))
+if (!$beforeModeCheck.Contains('ApplyPresetPreference(RegistryHelper.DesktopPath, "AutoColorization", 1,') -or
+    $beforeModeCheck -notmatch 'IsWindowsVersionAtLeast\(10, 0, 26100\)\)\s*\{\s*results\.Add\(ApplyPresetPreference\(RegistryHelper\.StartMenuPath, "StartMenuSize", 1,' -or
+    [regex]::Matches($themeService, '"AutoColorization"|"StartMenuSize"').Count -ne 2) {
+    throw 'Only the preset should apply automatic accent and small Start, including when dark mode is already active'
+}
 $last = -1
 foreach ($step in 'CreateRestorePoint(', 'OptimizeWindows(cleanup, deferSearchToTheme: true, neverNotify: neverNotify)',
                   'RemoveWindowsAIOnlySilent(', 'RemoveWindowsBloatwareForFullRun(',
@@ -141,7 +148,7 @@ if ($WinForgePath) {
         $text = Read-Source $source
         if ($source.EndsWith('.cs')) {
             # Only inspect writes. UI status strings also contain words like "Hidden".
-            $text = [regex]::Matches($text, '(?s)RegistryHelper\.Set\w+\([^;]+;').Value -join "`n"
+            $text = [regex]::Matches($text, '(?s)(?:RegistryHelper\.Set\w+|ApplyPresetPreference)\([^;]+;').Value -join "`n"
         }
         foreach ($key in $unique.Keys) {
             $name = $key.Split('|')[-1]
