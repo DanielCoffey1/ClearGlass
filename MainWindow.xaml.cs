@@ -342,6 +342,20 @@ namespace ClearGlass
             CustomMessageBox.Show(OptimizationService.PartialFailure, "Optimization incomplete",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
 
+        private static MessageBoxResult ShowCopilotWarning() =>
+            CustomMessageBox.Show(
+                "Windows Copilot+ PC Warning\n\n" +
+                "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
+                "1. Right-click the taskbar → Task Manager\n" +
+                "2. Search for 'wsaifabricsvc' \n" +
+                "3. Right-click it → End Task\n" +
+                "4. Click 'Shut down' on the Windows warning popup\n" +
+                "5. Return here and click OK\n\n" +
+                "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
+                "Windows Copilot+ PC Warning",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Information);
+
         private static string OptimizationNotice(bool restore, bool cleanup) =>
             "OneDrive will be uninstalled and syncing disabled. Finish syncing and download any online-only files you need first.\n\n" +
             "This also limits app permissions and telemetry, changes Explorer, mouse and accessibility settings, and sets update active hours to 6 AM–midnight.\n\n" +
@@ -526,6 +540,13 @@ namespace ClearGlass
         private void OnCloseOptimizationClick(object sender, RoutedEventArgs e) =>
             Transition(OptimizationOverlay, show: false);
 
+        private async Task<bool> OptimizeWithOptionalRestorePoint(bool restore, bool cleanup)
+        {
+            if (restore)
+                await _optimizationService.CreateRestorePoint();
+            return await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
+        }
+
         private async void OnTweakSettingsClick(object sender, RoutedEventArgs e)
         {
             bool restore = RestorePointCheckBox.IsChecked == true;
@@ -541,9 +562,7 @@ namespace ClearGlass
             {
                 try
                 {
-                    if (restore)
-                        await _optimizationService.CreateRestorePoint();
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
+                    bool optimized = await OptimizeWithOptionalRestorePoint(restore, cleanup);
                     if (!optimized)
                     {
                         ShowOptimizationWarning();
@@ -596,30 +615,12 @@ namespace ClearGlass
 
             if (result == MessageBoxResult.Yes)
             {
-                // Show Copilot+ PC warning
-                var copilotWarning = CustomMessageBox.Show(
-                    "Windows Copilot+ PC Warning\n\n" +
-                    "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
-                    "1. Right-click the taskbar → Task Manager\n" +
-                    "2. Search for 'wsaifabricsvc' \n" +
-                    "3. Right-click it → End Task\n" +
-                    "4. Click 'Shut down' on the Windows warning popup\n" +
-                    "5. Return here and click OK\n\n" +
-                    "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
-                    "Windows Copilot+ PC Warning",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
-
-                if (copilotWarning == MessageBoxResult.Cancel)
+                if (ShowCopilotWarning() == MessageBoxResult.Cancel)
                     return;
 
                 try
                 {
-                    if (restore)
-                        await _optimizationService.CreateRestorePoint();
-
-                    // Run Windows settings optimization
-                    bool optimized = await _optimizationService.OptimizeWindows(cleanup) == OptimizationOutcome.Success;
+                    bool optimized = await OptimizeWithOptionalRestorePoint(restore, cleanup);
                     
                     // Run Windows AI components removal
                     await _optimizationService.RemoveWindowsAIOnly();
@@ -1789,21 +1790,7 @@ namespace ClearGlass
 
             if (result == MessageBoxResult.Yes)
             {
-                // Show Copilot+ PC warning
-                var copilotWarning = CustomMessageBox.Show(
-                    "Windows Copilot+ PC Warning\n\n" +
-                    "If you have a Windows Copilot+ PC with Recall enabled, you may need to manually terminate a service during AI removal:\n\n" +
-                    "1. Right-click the taskbar → Task Manager\n" +
-                    "2. Search for 'wsaifabricsvc' \n" +
-                    "3. Right-click it → End Task\n" +
-                    "4. Click 'Shut down' on the Windows warning popup\n" +
-                    "5. Return here and click OK\n\n" +
-                    "If you don't have a Copilot+ PC or Recall enabled, you can safely click OK to continue.",
-                    "Windows Copilot+ PC Warning",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
-
-                if (copilotWarning == MessageBoxResult.Cancel)
+                if (ShowCopilotWarning() == MessageBoxResult.Cancel)
                     return;
 
                 try
@@ -1817,7 +1804,6 @@ namespace ClearGlass
             }
         }
 
-        // Silent versions of tweak methods for unified progress experience
         private async Task ApplyClearGlassThemeSilent()
         {
             _log.LogSubsection("Applying Clear Glass Theme (Silent Mode)");
