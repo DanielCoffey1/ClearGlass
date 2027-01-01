@@ -518,7 +518,8 @@ namespace ClearGlass
                 "Removes OneDrive, Windows AI, Edge, Office, McAfee, Norton and unprotected apps. Clears Start pins for all users and applies the theme. Keeps or installs Xbox Game Bar and sets up TranslucentTB for a clear taskbar at sign-in.\n\n" +
                 OptimizationNotice(restore, cleanup).Trim();
             if (uninstallAfterRun)
-                RunDetails.Text += "\nClearGlass will uninstall after completion, including runs with minor warnings.";
+                RunDetails.Text += "\nClearGlass will uninstall even if there are minor warnings.";
+            RunDetailsScroll.ScrollToTop();
 
             var failures = new List<string>();
             bool optionalSettingsSkipped = false;
@@ -549,7 +550,7 @@ namespace ClearGlass
                     _runCountdown = countdown;
                     for (int seconds = 10; seconds > 0; seconds--)
                     {
-                        RunHeading.Text = $"Starting in {seconds} seconds";
+                        RunHeading.Text = seconds == 1 ? "Starting in 1 second" : $"Starting in {seconds} seconds";
                         await Task.Delay(1000, countdown.Token);
                     }
                     countdown.Token.ThrowIfCancellationRequested();

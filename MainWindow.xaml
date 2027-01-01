@@ -662,7 +662,7 @@
                             Click="OnWindowsOptimizationClick"/>
 
                     <StackPanel Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center" Margin="0,0,0,10">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                             <CheckBox x:Name="RestorePointCheckBox" IsChecked="True"
                                       Content="Create a restore point" Foreground="{StaticResource TextPrimary}"
                                       VerticalContentAlignment="Center" Margin="0,0,20,0"
@@ -672,9 +672,14 @@
                                       VerticalContentAlignment="Center"
                                       ToolTip="Run Windows Disk Cleanup and temporary file cleanup during optimization."/>
                         </StackPanel>
+                        <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="True"
+                                  Content="Set UAC to Never notify (reduces security)"
+                                  Foreground="{StaticResource TextPrimary}"
+                                  HorizontalAlignment="Left" VerticalContentAlignment="Center" Margin="0,8,0,0"
+                                  ToolTip="Run Clear Glass will let apps make changes without approval for all administrators on this PC. Uncheck to leave your current UAC setting unchanged."/>
                         <CheckBox x:Name="UninstallAfterRunCheckBox" IsChecked="False"
                                   Content="Uninstall ClearGlass when finished" Foreground="{StaticResource TextPrimary}"
-                                  HorizontalAlignment="Center" VerticalContentAlignment="Center" Margin="0,8,0,0"
+                                  HorizontalAlignment="Left" VerticalContentAlignment="Center" Margin="0,8,0,0"
                                   ToolTipService.ShowOnDisabled="True"
                                   ToolTip="Minor warnings allow uninstall. Cancellation or a critical failure keeps ClearGlass installed. Your Windows changes, wallpaper and TranslucentTB stay in place."/>
                     </StackPanel>
@@ -1000,7 +1005,7 @@
                               Margin="0,0,0,10">
                         <Border Background="#20FFFFFF" CornerRadius="10" Margin="0,0,0,15" Padding="15">
                             <StackPanel MaxWidth="430">
-                                <CheckBox x:Name="NeverNotifyCheckBox" IsChecked="True"
+                                <CheckBox IsChecked="{Binding IsChecked, ElementName=NeverNotifyCheckBox, Mode=TwoWay}"
                                           Content="Set UAC to Never notify on Run Clear Glass"
                                           Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextPrimary}"
@@ -1932,18 +1937,28 @@
             </Border>
         </Border>
         <Border x:Name="RunOverlay" Visibility="Collapsed" Background="#FA161B24"
-                Margin="10" CornerRadius="10" Padding="32">
-            <StackPanel VerticalAlignment="Center">
+                Margin="10" CornerRadius="10" Padding="24,18">
+            <Grid Margin="0" VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <TextBlock Text="RUN CLEAR GLASS" Foreground="#80CFFF" FontSize="12" FontWeight="SemiBold"/>
-                <TextBlock x:Name="RunHeading" FontSize="24" Foreground="White"
-                           FontWeight="SemiBold" Margin="0,8,0,16"/>
-                <TextBlock x:Name="RunDetails" FontSize="14" LineHeight="20" TextWrapping="Wrap"
-                           Foreground="#E0E7F0" Margin="0,0,0,18"/>
-                <ProgressBar x:Name="RunProgress" Height="5" Maximum="100" Background="#344257"
+                <TextBlock x:Name="RunHeading" Grid.Row="1" FontSize="24" Foreground="White"
+                           FontWeight="SemiBold" Margin="0,4,0,12"/>
+                <ScrollViewer x:Name="RunDetailsScroll" Grid.Row="2" Margin="0,0,0,12"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="RunDetails" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                               Foreground="#E0E7F0" VerticalAlignment="Top"/>
+                </ScrollViewer>
+                <ProgressBar x:Name="RunProgress" Grid.Row="3" Height="5" Maximum="100" Background="#344257"
                              BorderThickness="0" Foreground="#80CFFF"/>
-                <Button x:Name="CancelFullRun" Content="Cancel" Style="{StaticResource ActionButton}"
-                        Width="150" Margin="0,22,0,0" Click="OnCancelFullRun"/>
-            </StackPanel>
+                <Button x:Name="CancelFullRun" Grid.Row="4" Content="Cancel" Style="{StaticResource ActionButton}"
+                        Width="150" Margin="0,16,0,0" IsCancel="True" Click="OnCancelFullRun"/>
+            </Grid>
         </Border>
     </Grid>
 </Window>
