@@ -10,7 +10,12 @@
         Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
     <Window.Resources>
         <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
-        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}"/>
+        <Style TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Background" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentBlue}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
         <Style x:Key="FooterButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
             <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -567,72 +572,38 @@
             </DockPanel>
         </Border>
 
-        <!-- Installation Progress Overlay -->
-        <Border x:Name="InstallProgressOverlay"
-                Background="#E0000000"
-                CornerRadius="10"
-                Visibility="Collapsed"
-                Panel.ZIndex="2000">
-            <Border Background="#40000000"
-                    CornerRadius="15"
-                    BorderThickness="1"
-                    BorderBrush="{StaticResource GlassBorder}"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Padding="30,25"
-                    MinWidth="350">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="20" ShadowDepth="0" Color="#60000000"/>
-                </Border.Effect>
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock x:Name="InstallProgressTitle"
-                               Text="Installing..."
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimary}"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,15"/>
-                    <ProgressBar x:Name="InstallProgressBar"
-                                 IsIndeterminate="True"
-                                 Width="280"
-                                 Height="6"
-                                 Background="#30FFFFFF"
-                                 Foreground="{StaticResource PrimaryBlue}"
-                                 BorderThickness="0"
-                                 Margin="0,0,0,15"/>
-                    <TextBlock x:Name="InstallProgressStatus"
-                               Text="Please wait..."
-                               FontSize="13"
-                               Foreground="{StaticResource TextSecondary}"
-                               HorizontalAlignment="Center"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               MaxWidth="280"/>
+        <Border x:Name="InstallProgressOverlay" Style="{StaticResource Overlay}" Panel.ZIndex="2000">
+            <Border Style="{StaticResource Card}" VerticalAlignment="Center" Padding="24" Margin="16">
+                <StackPanel>
+                    <TextBlock x:Name="InstallProgressTitle" Text="Installing..." Style="{StaticResource Heading}"
+                               TextAlignment="Center" FontSize="18" TextWrapping="Wrap"/>
+                    <ProgressBar x:Name="InstallProgressBar" IsIndeterminate="True" Margin="0,20"/>
+                    <TextBlock x:Name="InstallProgressStatus" Text="Please wait..." Style="{StaticResource Body}"
+                               TextAlignment="Center"/>
                 </StackPanel>
             </Border>
         </Border>
-        <Border x:Name="RunOverlay" Visibility="Collapsed" Background="#FA161B24"
-                Margin="10" CornerRadius="10" Padding="24,18">
-            <Grid Margin="0" VerticalAlignment="Center">
+
+        <Border x:Name="RunOverlay" Style="{StaticResource Overlay}" Padding="24">
+            <Grid VerticalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
+                    <RowDefinition/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <TextBlock Text="RUN CLEAR GLASS" Foreground="#80CFFF" FontSize="12" FontWeight="SemiBold"/>
-                <TextBlock x:Name="RunHeading" Grid.Row="1" FontSize="24" Foreground="White"
-                           FontWeight="SemiBold" Margin="0,4,0,12"/>
-                <ScrollViewer x:Name="RunDetailsScroll" Grid.Row="2" Margin="0,0,0,12"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <TextBlock x:Name="RunDetails" FontSize="14" LineHeight="20" TextWrapping="Wrap"
-                               Foreground="#E0E7F0" VerticalAlignment="Top"/>
+                <TextBlock Text="RUN CLEAR GLASS" Foreground="{StaticResource AccentBlue}"
+                           FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock Grid.Row="1" x:Name="RunHeading" Style="{StaticResource Heading}"
+                           FontSize="24" Margin="0,4,0,16"/>
+                <ScrollViewer Grid.Row="2" x:Name="RunDetailsScroll" Style="{StaticResource PanelScroll}">
+                    <TextBlock x:Name="RunDetails" Style="{StaticResource Body}" FontSize="14"
+                               LineHeight="20" VerticalAlignment="Top"/>
                 </ScrollViewer>
-                <ProgressBar x:Name="RunProgress" Grid.Row="3" Height="5" Maximum="100" Background="#344257"
-                             BorderThickness="0" Foreground="#80CFFF"/>
-                <Button x:Name="CancelFullRun" Grid.Row="4" Content="Cancel" Style="{StaticResource ActionButton}"
-                        Width="150" Margin="0,16,0,0" IsCancel="True" Click="OnCancelFullRun"/>
+                <ProgressBar Grid.Row="3" x:Name="RunProgress" Maximum="100" Margin="0,16,0,4"/>
+                <Button Grid.Row="4" x:Name="CancelFullRun" Content="Cancel" Style="{StaticResource PanelAction}"
+                        IsCancel="True" Click="OnCancelFullRun"/>
             </Grid>
         </Border>
     </Grid>
