@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ClearGlass"
+        xmlns:models="clr-namespace:ClearGlass.Models"
         Title="Clear Glass" Height="600" Width="500"
         WindowStartupLocation="CenterScreen"
         Background="Transparent" AllowsTransparency="True" WindowStyle="None"
@@ -187,6 +188,66 @@
                     <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0"
                                Text="Reduces security for all administrators on this PC. Apps can make changes without asking for approval. The setting stays in effect until you change it in Windows User Account Control settings."/>
                 </StackPanel>
+            </Border>
+        </DataTemplate>
+        <Style x:Key="AppSearch" TargetType="TextBox">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Background" Value="{StaticResource GlassBackground}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBlue}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource PrimaryBlue}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="AutomationProperties.Name" Value="Search applications"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border CornerRadius="8" BorderThickness="1" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" Padding="12,0">
+                            <DockPanel>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Margin="0,0,8,0"
+                                           VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                <Grid>
+                                    <ScrollViewer x:Name="PART_ContentHost"/>
+                                    <TextBlock Text="Search applications..." Margin="2,0,0,0"
+                                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
+                                               IsHitTestVisible="False"
+                                               Visibility="{Binding Text, RelativeSource={RelativeSource TemplatedParent},
+                                                                    Converter={StaticResource StringToVisibilityConverter}}"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource GlassHover}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate DataType="{x:Type models:WindowsApp}">
+            <TextBlock Text="{Binding DisplayName}" Style="{StaticResource ItemTitle}"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type models:InstalledApp}">
+            <StackPanel>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource ItemTitle}"/>
+                <TextBlock Text="{Binding Id}" Style="{StaticResource Body}" Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding Version}" Style="{StaticResource Body}" FontSize="12"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SelectableAppRow">
+            <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                <DockPanel>
+                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,4,0"
+                              AutomationProperties.Name="{Binding Name}"/>
+                    <ContentPresenter Content="{Binding}"/>
+                </DockPanel>
             </Border>
         </DataTemplate>
     </Window.Resources>
@@ -385,157 +446,20 @@
         </Border>
 
         <!-- Keep Apps Overlay -->
-        <Border x:Name="KeepAppsOverlay"
-                CornerRadius="10" 
-                Background="#80000000" 
-                BorderThickness="1" 
-                BorderBrush="{StaticResource GlassBorder}"
-                Margin="10"
-                Visibility="Collapsed"
-                Panel.ZIndex="1000">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
-            </Border.Effect>
-            
-            <Grid Margin="20">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Grid Height="30" VerticalAlignment="Top" Margin="0,0,0,20">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    
-                    <TextBlock Text="Apps to Keep During Cleanup"
-                               Grid.Column="1"
-                               FontSize="28"
-                               FontWeight="Normal"
-                               FontFamily="Gabriola, 'Segoe Script', 'Brush Script MT', Cursive"
-                               Foreground="{StaticResource PrimaryBlue}"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center">
-                        <TextBlock.Effect>
-                            <DropShadowEffect ShadowDepth="0" 
-                                              BlurRadius="15" 
-                                              Color="#40000000" 
-                                              Opacity="0.3"/>
-                        </TextBlock.Effect>
-                    </TextBlock>
-                    
-                    <Button x:Name="CloseKeepAppsButton"
-                            Grid.Column="2"
-                            Content="✕"
-                            Width="30"
-                            Height="30"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="{StaticResource TextPrimary}"
-                            Click="OnCloseKeepAppsClick"/>
+        <Border x:Name="KeepAppsOverlay" Style="{StaticResource Overlay}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <TextBlock Text="Apps to Keep During Cleanup" Style="{StaticResource Heading}" Margin="0,0,40,0"/>
+                    <Button x:Name="CloseKeepAppsButton" Style="{StaticResource CloseButtonStyle}" Click="OnCloseKeepAppsClick"/>
                 </Grid>
-
-                <!-- Search Bar -->
-                <Border Grid.Row="1"
-                        Background="#20FFFFFF"
-                        CornerRadius="5"
-                        Margin="0,0,0,10"
-                        Width="300"
-                        HorizontalAlignment="Center"
-                        BorderThickness="1"
-                        BorderBrush="#40FFFFFF">
-                    <TextBox x:Name="KeepAppsSearchBox"
-                            Padding="10,5"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="{StaticResource TextPrimary}"
-                            FontSize="14"
-                            CaretBrush="White"
-                            TextAlignment="Left"
-                            TextChanged="OnKeepAppsSearchTextChanged">
-                        <TextBox.Style>
-                            <Style TargetType="TextBox">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Background" Value="#30FFFFFF"/>
-                                    </Trigger>
-                                    <Trigger Property="IsFocused" Value="True">
-                                        <Setter Property="Background" Value="#30FFFFFF"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBox.Style>
-                        <TextBox.Template>
-                            <ControlTemplate TargetType="TextBox">
-                                <Grid>
-                                    <ScrollViewer x:Name="PART_ContentHost" 
-                                                Margin="0"
-                                                VerticalAlignment="Center"/>
-                                    <TextBlock Text="Search applications..."
-                                             Foreground="#80FFFFFF"
-                                             FontSize="14"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="10,0,0,0"
-                                             Visibility="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                </Grid>
-                            </ControlTemplate>
-                        </TextBox.Template>
-                    </TextBox>
-                </Border>
-
-                <!-- Scrollable Applications List -->
-                <ScrollViewer Grid.Row="2"
-                            VerticalScrollBarVisibility="Auto"
-                            HorizontalScrollBarVisibility="Disabled"
-                            Padding="0,0,5,0"
-                            Margin="0,0,0,20">
-                    <ItemsControl x:Name="AppsListView">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#20FFFFFF"
-                                        CornerRadius="10"
-                                        Margin="0,0,0,10"
-                                        Padding="15">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox IsChecked="{Binding IsSelected}"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,15,0"/>
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding DisplayName}"
-                                                     FontSize="16"
-                                                     FontWeight="SemiBold"
-                                                     Foreground="{StaticResource TextPrimary}"
-                                                     Margin="0,0,0,5"/>
-                                            <TextBlock Text="{Binding Id}"
-                                                     TextWrapping="Wrap"
-                                                     Foreground="{StaticResource TextSecondary}"
-                                                     LineHeight="20"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                <TextBox DockPanel.Dock="Top" x:Name="KeepAppsSearchBox" Style="{StaticResource AppSearch}"
+                         TextChanged="OnKeepAppsSearchTextChanged"/>
+                <Button DockPanel.Dock="Bottom" x:Name="ApplyKeepAppsButton" Content="Apply Changes"
+                        Style="{StaticResource PanelAction}" Click="OnApplyKeepAppsClick"/>
+                <ScrollViewer Style="{StaticResource PanelScroll}">
+                    <ItemsControl x:Name="AppsListView" ItemTemplate="{StaticResource SelectableAppRow}"/>
                 </ScrollViewer>
-
-                <Button Grid.Row="3"
-                        Content="Apply Changes"
-                        Style="{StaticResource ActionButton}"
-                        Width="200"
-                        Height="36"
-                        x:Name="ApplyKeepAppsButton"
-                        Click="OnApplyKeepAppsClick"
-                        HorizontalAlignment="Center"/>
-            </Grid>
+            </DockPanel>
         </Border>
 
         <!-- Tweaks Overlay -->
@@ -627,172 +551,20 @@
         </Border>
 
         <!-- Remove Applications Overlay -->
-        <Border x:Name="RemoveAppsOverlay"
-                CornerRadius="10" 
-                Background="#80000000" 
-                BorderThickness="1" 
-                BorderBrush="{StaticResource GlassBorder}"
-                Margin="10"
-                Visibility="Collapsed"
-                Panel.ZIndex="1000">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
-            </Border.Effect>
-            
-            <Grid Margin="20">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Grid Height="30" VerticalAlignment="Top" Margin="0,0,0,20">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    
-                    <TextBlock Text="Uninstall Applications"
-                               Grid.Column="1"
-                               FontSize="28"
-                               FontWeight="Normal"
-                               FontFamily="Gabriola, 'Segoe Script', 'Brush Script MT', Cursive"
-                               Foreground="{StaticResource PrimaryBlue}"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center">
-                        <TextBlock.Effect>
-                            <DropShadowEffect ShadowDepth="0" 
-                                              BlurRadius="15" 
-                                              Color="#40000000" 
-                                              Opacity="0.3"/>
-                        </TextBlock.Effect>
-                    </TextBlock>
-                    
-                    <Button x:Name="CloseRemoveAppsButton"
-                            Grid.Column="2"
-                            Content="✕"
-                            Width="30"
-                            Height="30"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="{StaticResource TextPrimary}"
-                            Click="OnCloseRemoveAppsClick"/>
+        <Border x:Name="RemoveAppsOverlay" Style="{StaticResource Overlay}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <TextBlock Text="Uninstall Applications" Style="{StaticResource Heading}" Margin="0,0,40,0"/>
+                    <Button x:Name="CloseRemoveAppsButton" Style="{StaticResource CloseButtonStyle}" Click="OnCloseRemoveAppsClick"/>
                 </Grid>
-
-                <!-- Search Bar -->
-                <Border Grid.Row="1"
-                        Background="#20FFFFFF"
-                        CornerRadius="5"
-                        Margin="0,0,0,10"
-                        Width="300"
-                        HorizontalAlignment="Center"
-                        BorderThickness="1"
-                        BorderBrush="#40FFFFFF">
-                    <TextBox x:Name="AppSearchBox"
-                            Padding="10,5"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="{StaticResource TextPrimary}"
-                            FontSize="14"
-                            CaretBrush="White"
-                            TextAlignment="Left"
-                            TextChanged="OnAppSearchTextChanged">
-                        <TextBox.Style>
-                            <Style TargetType="TextBox">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Background" Value="#30FFFFFF"/>
-                                    </Trigger>
-                                    <Trigger Property="IsFocused" Value="True">
-                                        <Setter Property="Background" Value="#30FFFFFF"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBox.Style>
-                        <TextBox.Template>
-                            <ControlTemplate TargetType="TextBox">
-                                <Grid>
-                                    <ScrollViewer x:Name="PART_ContentHost" 
-                                                Margin="0"
-                                                VerticalAlignment="Center"/>
-                                    <TextBlock Text="Search applications..."
-                                             Foreground="#80FFFFFF"
-                                             FontSize="14"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             Margin="10,0,0,0"
-                                             Visibility="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                </Grid>
-                            </ControlTemplate>
-                        </TextBox.Template>
-                    </TextBox>
-                </Border>
-
-                <!-- Scrollable Applications List -->
-                <ScrollViewer Grid.Row="2"
-                            VerticalScrollBarVisibility="Auto"
-                            HorizontalScrollBarVisibility="Disabled"
-                            Padding="0,0,5,0"
-                            Margin="0,0,0,20">
-                    <ItemsControl x:Name="InstalledAppsList"
-                                ItemsSource="{Binding}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#20FFFFFF"
-                                        CornerRadius="10"
-                                        Margin="0,0,0,15"
-                                        Padding="15">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="50"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <CheckBox Grid.Column="0"
-                                                IsChecked="{Binding IsSelected}"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,15,0"/>
-
-                                        <Image Grid.Column="1"
-                                               Source="{Binding Icon}"
-                                               Width="40"
-                                               Height="40"
-                                               VerticalAlignment="Top"/>
-
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="{Binding Name}"
-                                                     FontSize="16"
-                                                     FontWeight="SemiBold"
-                                                     Foreground="{StaticResource TextPrimary}"
-                                                     Margin="0,0,0,5"/>
-                                            <TextBlock Text="{Binding Id}"
-                                                     TextWrapping="Wrap"
-                                                     Foreground="{StaticResource TextSecondary}"
-                                                     LineHeight="20"/>
-                                            <TextBlock Text="{Binding Version}"
-                                                     Opacity="0.7"
-                                                     FontSize="12"
-                                                     Margin="0,5,0,0"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                <TextBox DockPanel.Dock="Top" x:Name="AppSearchBox" Style="{StaticResource AppSearch}"
+                         TextChanged="OnAppSearchTextChanged"/>
+                <Button DockPanel.Dock="Bottom" x:Name="UninstallAppsButton" Content="Uninstall Selected"
+                        Style="{StaticResource PanelAction}" Click="OnUninstallAppsClick"/>
+                <ScrollViewer Style="{StaticResource PanelScroll}">
+                    <ItemsControl x:Name="InstalledAppsList" ItemTemplate="{StaticResource SelectableAppRow}"/>
                 </ScrollViewer>
-
-                <Button Grid.Row="3"
-                        x:Name="UninstallAppsButton"
-                        Content="Uninstall Selected"
-                        Style="{StaticResource ActionButton}"
-                        Width="200"
-                        Height="36"
-                        Click="OnUninstallAppsClick"
-                        HorizontalAlignment="Center"/>
-            </Grid>
+            </DockPanel>
         </Border>
 
         <!-- Installation Progress Overlay -->
