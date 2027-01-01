@@ -33,16 +33,6 @@ namespace ClearGlass
         private bool _isThemeChanging = false;
         private readonly string _wallpaperPath;
         private readonly string _toolsDirectory;
-        private Storyboard _showAddonsOverlay = null!;
-        private Storyboard _hideAddonsOverlay = null!;
-        private Storyboard _showOptimizationOverlay = null!;
-        private Storyboard _hideOptimizationOverlay = null!;
-        private Storyboard _showKeepAppsOverlay = null!;
-        private Storyboard _hideKeepAppsOverlay = null!;
-        private Storyboard _showTweaksOverlay = null!;
-        private Storyboard _hideTweaksOverlay = null!;
-        private Storyboard _showRemoveAppsOverlay = null!;
-        private Storyboard _hideRemoveAppsOverlay = null!;
         private ObservableCollection<WindowsApp>? _installedApps;
         private readonly ObservableCollection<InstalledApp> _installedAppsCollection = new();
         private List<InstalledApp> _originalAppsList = new();
@@ -94,30 +84,6 @@ namespace ClearGlass
                 if (e.ChangedButton == MouseButton.Left)
                     this.DragMove();
             };
-
-            // Initialize storyboards
-            _showAddonsOverlay = (Storyboard)FindResource("ShowAddonsOverlay");
-            _hideAddonsOverlay = (Storyboard)FindResource("HideAddonsOverlay");
-            _showOptimizationOverlay = (Storyboard)FindResource("ShowOptimizationOverlay");
-            _hideOptimizationOverlay = (Storyboard)FindResource("HideOptimizationOverlay");
-            _showKeepAppsOverlay = (Storyboard)FindResource("ShowKeepAppsOverlay");
-            _hideKeepAppsOverlay = (Storyboard)FindResource("HideKeepAppsOverlay");
-            _showTweaksOverlay = (Storyboard)FindResource("ShowTweaksOverlay");
-            _hideTweaksOverlay = (Storyboard)FindResource("HideTweaksOverlay");
-            _showRemoveAppsOverlay = (Storyboard)FindResource("ShowRemoveAppsOverlay");
-            _hideRemoveAppsOverlay = (Storyboard)FindResource("HideRemoveAppsOverlay");
-            
-            // Ensure overlays are hidden initially
-            AddonsOverlay.Opacity = 0;
-            AddonsOverlay.Margin = new Thickness(0, 600, 0, -600);
-            OptimizationOverlay.Opacity = 0;
-            OptimizationOverlay.Margin = new Thickness(0, 600, 0, -600);
-            KeepAppsOverlay.Opacity = 0;
-            KeepAppsOverlay.Margin = new Thickness(0, 600, 0, -600);
-            TweaksOverlay.Opacity = 0;
-            TweaksOverlay.Margin = new Thickness(0, 600, 0, -600);
-            RemoveAppsOverlay.Opacity = 0;
-            RemoveAppsOverlay.Margin = new Thickness(0, 600, 0, -600);
 
             // Set the ItemsSource for the InstalledAppsList
             InstalledAppsList.ItemsSource = _installedAppsCollection;
@@ -523,20 +489,42 @@ namespace ClearGlass
             }
         }
 
-        private void OnWindowsOptimizationClick(object sender, RoutedEventArgs e)
+        private void Transition(Border panel, bool show)
         {
-            OptimizationOverlay.Visibility = Visibility.Visible;
-            _showOptimizationOverlay.Begin(this);
+            var slide = new System.Windows.Media.TranslateTransform();
+            panel.RenderTransform = slide;
+            panel.Visibility = Visibility.Visible;
+
+            var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn };
+            var fade = new DoubleAnimation(show ? 0 : 1, show ? 1 : 0, TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = ease
+            };
+            var move = new DoubleAnimation(show ? ActualHeight : 0, show ? 0 : ActualHeight,
+                TimeSpan.FromMilliseconds(panel == RemoveAppsOverlay ? 300 : 400))
+            {
+                EasingFunction = ease
+            };
+            if (!show)
+            {
+                move.Completed += (_, _) =>
+                {
+                    if (panel.RenderTransform == slide)
+                        panel.Visibility = Visibility.Collapsed;
+                };
+            }
+
+            panel.BeginAnimation(OpacityProperty, fade);
+            slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, move);
         }
 
-        private void OnCloseOptimizationClick(object sender, RoutedEventArgs e)
+        private void OnWindowsOptimizationClick(object sender, RoutedEventArgs e)
         {
-            _hideOptimizationOverlay.Begin(this, isControllable: false);
-            _hideOptimizationOverlay.Completed += (s, _) =>
-            {
-                OptimizationOverlay.Visibility = Visibility.Collapsed;
-            };
+            Transition(OptimizationOverlay, show: true);
         }
+
+        private void OnCloseOptimizationClick(object sender, RoutedEventArgs e) =>
+            Transition(OptimizationOverlay, show: false);
 
         private async void OnTweakSettingsClick(object sender, RoutedEventArgs e)
         {
@@ -672,17 +660,11 @@ namespace ClearGlass
 
         private void OnRecommendedAddonsClick(object sender, RoutedEventArgs e)
         {
-            _showAddonsOverlay.Begin();
+            Transition(AddonsOverlay, show: true);
         }
 
-        private void OnCloseAddonsClick(object sender, RoutedEventArgs e)
-        {
-            _hideAddonsOverlay.Begin(this, isControllable: false);
-            _hideAddonsOverlay.Completed += (s, _) =>
-            {
-                AddonsOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseAddonsClick(object sender, RoutedEventArgs e) =>
+            Transition(AddonsOverlay, show: false);
 
         private void OnCloseButtonClick(object sender, RoutedEventArgs e)
         {
@@ -783,8 +765,7 @@ namespace ClearGlass
                 AppsListView.ItemsSource = _installedApps;
 
                 // Show the overlay
-                KeepAppsOverlay.Visibility = Visibility.Visible;
-                _showKeepAppsOverlay.Begin();
+                Transition(KeepAppsOverlay, show: true);
             }
             catch (Exception ex)
             {
@@ -800,14 +781,8 @@ namespace ClearGlass
             }
         }
 
-        private void OnCloseKeepAppsClick(object sender, RoutedEventArgs e)
-        {
-            _hideKeepAppsOverlay.Begin(this, isControllable: false);
-            _hideKeepAppsOverlay.Completed += (s, _) =>
-            {
-                KeepAppsOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseKeepAppsClick(object sender, RoutedEventArgs e) =>
+            Transition(KeepAppsOverlay, show: false);
 
         private void OnApplyKeepAppsClick(object sender, RoutedEventArgs e)
         {
@@ -889,18 +864,11 @@ namespace ClearGlass
 
         private void OnTweaksClick(object sender, RoutedEventArgs e)
         {
-            TweaksOverlay.Visibility = Visibility.Visible;
-            _showTweaksOverlay.Begin();
+            Transition(TweaksOverlay, show: true);
         }
 
-        private void OnCloseTweaksClick(object sender, RoutedEventArgs e)
-        {
-            _hideTweaksOverlay.Begin(this, isControllable: false);
-            _hideTweaksOverlay.Completed += (s, _) =>
-            {
-                TweaksOverlay.Visibility = Visibility.Collapsed;
-            };
-        }
+        private void OnCloseTweaksClick(object sender, RoutedEventArgs e) =>
+            Transition(TweaksOverlay, show: false);
 
         private void OnOpenSettingsClick(object sender, RoutedEventArgs e)
         {
@@ -1220,7 +1188,7 @@ namespace ClearGlass
                 foreach (var app in _originalAppsList)
                     _installedAppsCollection.Add(app);
 
-                _showRemoveAppsOverlay.Begin();
+                Transition(RemoveAppsOverlay, show: true);
             }
             catch (Exception ex)
             {
@@ -1236,10 +1204,8 @@ namespace ClearGlass
             }
         }
 
-        private void OnCloseRemoveAppsClick(object sender, RoutedEventArgs e)
-        {
-            _hideRemoveAppsOverlay.Begin();
-        }
+        private void OnCloseRemoveAppsClick(object sender, RoutedEventArgs e) =>
+            Transition(RemoveAppsOverlay, show: false);
 
         private async void OnUninstallAppsClick(object sender, RoutedEventArgs e)
         {

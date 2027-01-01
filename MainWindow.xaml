@@ -233,195 +233,6 @@
             </Setter>
         </Style>
         
-        <Storyboard x:Key="ShowAddonsOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="AddonsOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="0" To="1" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="AddonsOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="0,600,0,-600" To="10,10,10,10" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-        
-        <Storyboard x:Key="HideAddonsOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="AddonsOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="1" To="0" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="AddonsOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="10,10,10,10" To="0,600,0,-600" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-
-        <Storyboard x:Key="ShowOptimizationOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="OptimizationOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="0" To="1" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="OptimizationOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="0,600,0,-600" To="10,10,10,10" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-        
-        <Storyboard x:Key="HideOptimizationOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="OptimizationOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="1" To="0" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="OptimizationOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="10,10,10,10" To="0,600,0,-600" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-
-        <Storyboard x:Key="ShowKeepAppsOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="KeepAppsOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="0" To="1" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="KeepAppsOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="0,600,0,-600" To="10,10,10,10" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-        
-        <Storyboard x:Key="HideKeepAppsOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="KeepAppsOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="1" To="0" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="KeepAppsOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="10,10,10,10" To="0,600,0,-600" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-
-        <Storyboard x:Key="ShowTweaksOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="TweaksOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="0" To="1" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="TweaksOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="0,600,0,-600" To="10,10,10,10" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-        
-        <Storyboard x:Key="HideTweaksOverlay">
-            <DoubleAnimation 
-                Storyboard.TargetName="TweaksOverlay"
-                Storyboard.TargetProperty="Opacity"
-                From="1" To="0" Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation 
-                Storyboard.TargetName="TweaksOverlay"
-                Storyboard.TargetProperty="Margin"
-                From="10,10,10,10" To="0,600,0,-600" Duration="0:0:0.4">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseIn"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-
-        <Storyboard x:Key="ShowRemoveAppsOverlay">
-            <DoubleAnimation Storyboard.TargetName="RemoveAppsOverlay"
-                           Storyboard.TargetProperty="Opacity"
-                           From="0" To="1"
-                           Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation Storyboard.TargetName="RemoveAppsOverlay"
-                              Storyboard.TargetProperty="Margin"
-                              From="0,600,0,-600" To="0"
-                              Duration="0:0:0.3">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
-
-        <Storyboard x:Key="HideRemoveAppsOverlay">
-            <DoubleAnimation Storyboard.TargetName="RemoveAppsOverlay"
-                           Storyboard.TargetProperty="Opacity"
-                           From="1" To="0"
-                           Duration="0:0:0.3">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <ThicknessAnimation Storyboard.TargetName="RemoveAppsOverlay"
-                              Storyboard.TargetProperty="Margin"
-                              From="0" To="0,600,0,-600"
-                              Duration="0:0:0.3">
-                <ThicknessAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </ThicknessAnimation.EasingFunction>
-            </ThicknessAnimation>
-        </Storyboard>
     </Window.Resources>
 
     <Grid>
@@ -750,8 +561,8 @@
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
-                Margin="0,600,0,-600"
-                Opacity="0"
+                Margin="10"
+                Visibility="Collapsed"
                 Panel.ZIndex="1000">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
@@ -948,8 +759,8 @@
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
-                Margin="0,600,0,-600"
-                Opacity="0"
+                Margin="10"
+                Visibility="Collapsed"
                 Panel.ZIndex="1000">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
@@ -1141,8 +952,8 @@
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
-                Margin="0,600,0,-600"
-                Opacity="0"
+                Margin="10"
+                Visibility="Collapsed"
                 Panel.ZIndex="1000">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
@@ -1295,8 +1106,8 @@
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
-                Margin="0,600,0,-600"
-                Opacity="0"
+                Margin="10"
+                Visibility="Collapsed"
                 Panel.ZIndex="1000">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
@@ -1728,8 +1539,8 @@
                 Background="#80000000" 
                 BorderThickness="1" 
                 BorderBrush="{StaticResource GlassBorder}"
-                Margin="0,600,0,-600"
-                Opacity="0"
+                Margin="10"
+                Visibility="Collapsed"
                 Panel.ZIndex="1000">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="15" ShadowDepth="0" Color="#40000000"/>
